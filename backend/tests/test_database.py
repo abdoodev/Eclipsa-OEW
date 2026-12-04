@@ -16,7 +16,7 @@ def count(db, table):
     return db.scalar(select(func.count()).select_from(table))
 
 
-def test_import_api_and_rollback(db, tmp_path):
+def test_import_api_and_rollback(db, tmp_path, admin_auth):
     cfg = settings().model_copy(update={"report_dir": tmp_path, "batch_size": 1})
     path = tmp_path / "test.csv"
     path.write_text(

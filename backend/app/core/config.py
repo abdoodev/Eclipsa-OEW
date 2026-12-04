@@ -18,6 +18,8 @@ class Settings(BaseSettings):
     postgres_db: str = "earthwatch"
     postgres_password: SecretStr = SecretStr("")
     admin_import_token: SecretStr = SecretStr("")
+    auth_token_secret: SecretStr = SecretStr("")
+    auth_token_ttl_minutes: int = Field(60, ge=5, le=1440)
     cors_origins: list[str] = ["http://localhost:3000"]
     log_level: str = "INFO"
     batch_size: int = Field(500, ge=1, le=5000)

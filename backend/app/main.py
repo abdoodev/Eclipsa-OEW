@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.api import catalog, clusters, operations
+from app.api import auth, catalog, clusters, operations
 from app.core.config import settings
 
 cfg = settings()
@@ -17,9 +17,10 @@ app = FastAPI(title="Orbital Earth-Watch", version="1.0.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=cfg.cors_origins,
-    allow_methods=["GET"],
-    allow_headers=["Accept"],
+    allow_methods=["GET", "POST"],
+    allow_headers=["Accept", "Authorization", "Content-Type", "X-Import-Token"],
 )
+app.include_router(auth.router, prefix="/api/v1", tags=["Authentication"])
 app.include_router(operations.router, prefix="/api/v1", tags=["Operations"])
 app.include_router(catalog.router, prefix="/api/v1", tags=["Catalog"])
 app.include_router(

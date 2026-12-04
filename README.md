@@ -2,13 +2,13 @@
 
 Space-to-Ground Hazard & UAV Recon Radar
 
-Eclipsa Track 2 turns satellite and environmental records into a queryable PostGIS catalog. It groups nearby thermal observations into candidate clusters using their locations and acquisition times. These groups require review before anyone can identify a wildfire. The separate Next.js team can build against the versioned REST contract. No predictions, alerts, AI, aircraft control or frontend are included.
+Eclipsa Track 2 turns satellite and environmental records into a queryable PostGIS catalog. It groups nearby thermal observations into candidate clusters using their locations and acquisition times. These groups require review before anyone can identify a wildfire. The backend includes a versioned REST API and role-based login for citizen, rescue-team, and administrator accounts. No predictions, alerts, AI or aircraft control are included.
 
 ## Start locally
 
 Install Docker with Linux containers and Compose v2. Run these commands from the project root. On Windows, Docker Desktop needs a working Linux engine. Check `docker info` before starting.
 
-1. On a fresh checkout copy `.env.example` to `.env`. Keep an existing local configuration. Set **POSTGRES_PASSWORD** to a unique random value. No NASA account or cloud service is needed. Leave **ADMIN_IMPORT_TOKEN** empty to disable HTTP imports.
+1. On a fresh checkout copy `.env.example` to `.env`. Keep an existing local configuration. Set **POSTGRES_PASSWORD** and **AUTH_TOKEN_SECRET** to unique random values. Leave **ADMIN_IMPORT_TOKEN** empty to disable HTTP imports. No demo user accounts or data are seeded; administrator and rescue accounts must be provisioned through an authorized process. Citizen registration is stored as pending because email verification is not configured.
 2. Obtain the mentor archive from the team and put it in [data/raw/mentor](data/raw/mentor/README.md). This checkout already has a private local copy if supplied during setup. Never overwrite an original. The ZIP takes precedence over extracted files.
 3. Start and import.
 
@@ -19,7 +19,19 @@ docker compose exec api python -m app.cli mentor
 docker compose exec api python -m app.cli cluster
 ```
 
-Startup waits for PostgreSQL and runs Alembic. Wait for Uvicorn to start before importing. Open [Swagger](http://127.0.0.1:8000/docs), [OpenAPI](http://127.0.0.1:8000/openapi.json) or [database health](http://127.0.0.1:8000/api/v1/health/database). Try [five detections](http://127.0.0.1:8000/api/v1/detections?limit=5). Reports appear in `data/reports/<run_id>.json`. Each replay adds audit history. See the [verified mentor results](docs/validation_report.md) before using grid data.
+Startup waits for PostgreSQL, applies migrations, and starts the API. Open [Swagger](http://127.0.0.1:8000/docs), [OpenAPI](http://127.0.0.1:8000/openapi.json), or [database health](http://127.0.0.1:8000/api/v1/health/database). Catalog and ingestion data routes require an authenticated administrator; no default accounts are created. Ingestion summaries appear in `data/reports/<run_id>.json`, and each replay adds ingestion-run history (not a general user audit log). See the [verified mentor results](docs/validation_report.md) before using grid data.
+
+To start the frontend, open a second terminal at the project root and run:
+
+```sh
+cd frontend
+npm install
+npm run dev
+```
+
+Open [the frontend login](http://localhost:3000). Citizen registrations remain pending until email verification is implemented. Administrator and rescue accounts must be provisioned by an authorized backend process before those roles can sign in.
+
+See the [role functionality inventory](docs/functionality_inventory.md) for what each interface can currently do and which workflows still require backend support.
 
 `docker compose down` preserves the named database volume. Avoid volume removal. Back up before changing database versions. Changing the password in the environment alone does not rotate an initialized database password.
 
@@ -76,6 +88,7 @@ Python 3.12, FastAPI and Pydantic v2 define the API. SQLAlchemy 2, Alembic, GeoA
 - [Ingestion](docs/ingestion_pipeline.md) covers local and optional NASA adapters, validation, recovery and configuration.
 - [Data dictionary](docs/data_dictionary.md) and [database schema](docs/database_schema.md) describe fields, keys and queries.
 - [REST contract](docs/api.md) covers filters, errors, CORS and the development import guard.
+- [Authentication](docs/api.md#authentication) documents account registration, role checks and current limitations.
 - [Team workflow](docs/team_workflow.md) covers branches, migrations and review. [Next steps](docs/next_steps.md) lists investigations.
 
 Keep secrets, reports, virtual environments and the supplied archive local. Share the aggregate validation report. Confirm redistribution rights before publishing source records.

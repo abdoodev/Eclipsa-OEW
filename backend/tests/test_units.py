@@ -1,10 +1,12 @@
 import secrets
 from datetime import UTC, date, datetime
+from types import SimpleNamespace
 
 import httpx
 import pytest
 from fastapi.testclient import TestClient
 
+from app.api.auth import current_user
 from app.core.config import Settings
 from app.ingestion.normalize import detection, event, zone
 from app.ingestion.remote import Eonet, Firms
@@ -102,7 +104,7 @@ def test_readers():
         event(dict(categories=[dict(id="x", title="y")], geometry=[]), [])
 
 
-def test_api_without_database():
+def test_api_without_database(admin_auth):
     c = TestClient(app)
     assert c.get("/api/v1/health").status_code == 200
     assert c.get("/openapi.json").json()["paths"]["/api/v1/detections"]
@@ -123,6 +125,20 @@ def test_api_without_database():
     ]:
         r = c.get("/api/v1/health", headers={"Origin": origin})
         assert ("access-control-allow-origin" in r.headers) == allowed
+
+
+def test_catalog_requires_authentication():
+    c = TestClient(app)
+    assert c.get("/api/v1/detections").status_code == 401
+
+
+def test_catalog_rejects_non_admin_users():
+    app.dependency_overrides[current_user] = lambda: SimpleNamespace(role="rescue")
+    try:
+        c = TestClient(app)
+        assert c.get("/api/v1/detections").status_code == 403
+    finally:
+        app.dependency_overrides.pop(current_user, None)
 
 
 def test_remote(monkeypatch, caplog):

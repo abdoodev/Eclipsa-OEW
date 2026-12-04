@@ -13,11 +13,12 @@ from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app import schemas as s
+from app.api.auth import require_roles
 from app.db import models as m
 from app.db.session import session
 from app.ingestion.validation import bbox as parse_bbox
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(require_roles("admin"))])
 DB = Annotated[Session, Depends(session)]
 
 

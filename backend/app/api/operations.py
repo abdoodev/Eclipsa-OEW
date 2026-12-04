@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.security import APIKeyHeader
 from sqlalchemy import select, text
 
+from app.api.auth import require_roles
 from app.core.config import settings
 from app.db.models import Run
 from app.ingestion.service import ingest
@@ -43,7 +44,7 @@ def database(db: DB) -> dict[str, str]:
     return {"status": "ok"}
 
 
-@router.get("/ingestion/runs")
+@router.get("/ingestion/runs", dependencies=[Depends(require_roles("admin"))])
 def runs(db: DB, q: Annotated[Paging, Query()]) -> Page[RunOut]:
     stmt = select(Run).order_by(Run.started_at.desc(), Run.run_id)
     if q.source:
@@ -51,7 +52,9 @@ def runs(db: DB, q: Annotated[Paging, Query()]) -> Page[RunOut]:
     return page(db, stmt, q, RunOut)
 
 
-@router.get("/ingestion/runs/{run_id}")
+@router.get(
+    "/ingestion/runs/{run_id}", dependencies=[Depends(require_roles("admin"))]
+)
 def run(db: DB, run_id: UUID) -> RunOut:
     row = db.get(Run, run_id)
     if not row:
@@ -59,7 +62,10 @@ def run(db: DB, run_id: UUID) -> RunOut:
     return RunOut.model_validate(row)
 
 
-@router.post("/ingestion/import/mentor-dataset", dependencies=[Depends(admin)])
+@router.post(
+    "/ingestion/import/mentor-dataset",
+    dependencies=[Depends(admin), Depends(require_roles("admin"))],
+)
 def load(db: DB) -> list[RunOut]:
     cfg = settings()
     results = [RunOut.model_validate(ingest(db, a, cfg)) for a in mentor(cfg.data_dir)]

@@ -10,6 +10,7 @@ from sqlalchemy import (
     Index,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, relationship
@@ -199,3 +200,21 @@ class ClusterAssignment(Base):
     cluster_id: Mapped[UUID | None]
     role: Mapped[str]
     reason: Mapped[str | None]
+
+
+class User(Base):
+    __tablename__ = "user_accounts"
+    __table_args__ = (
+        UniqueConstraint("email", name="uq_user_accounts_email"),
+        CheckConstraint(
+            "role IN ('citizen','rescue','admin')",
+            name="ck_user_accounts_role",
+        ),
+    )
+    id: Mapped[UUID] = col(primary_key=True, default=uuid4)
+    email: Mapped[str]
+    role: Mapped[str]
+    password_hash: Mapped[str]
+    is_verified: Mapped[bool] = col(default=False, server_default=text("false"))
+    is_active: Mapped[bool] = col(default=True, server_default=text("true"))
+    created_at: Mapped[datetime] = col(server_default=func.now())

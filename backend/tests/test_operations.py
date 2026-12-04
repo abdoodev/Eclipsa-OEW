@@ -13,7 +13,7 @@ from app.ingestion.sources import Local
 from app.main import app
 
 
-def test_guard_and_conflict(db, tmp_path, monkeypatch):
+def test_guard_and_conflict(db, tmp_path, monkeypatch, admin_auth):
     token = secrets.token_hex(24)
     cfg = settings().model_copy(
         update={"admin_import_token": SecretStr(token), "report_dir": tmp_path}

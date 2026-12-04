@@ -3,18 +3,20 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from geoalchemy2.shape import to_shape
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api.auth import require_roles
 from app.clustering.schemas import CandidateOut, Detail, Member, RunInfo, RunOut
 from app.db.models import Candidate, ClusterAssignment, ClusterRun, Detection
 from app.schemas import Page, Point
 
 from .catalog import DB, Paging, page
 
-router = APIRouter()
+
+router = APIRouter(dependencies=[Depends(require_roles("admin"))])
 
 
 class ClusterQuery(Paging):

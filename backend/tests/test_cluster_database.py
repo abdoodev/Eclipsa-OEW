@@ -16,7 +16,7 @@ from app.ingestion.sources import Local
 from app.main import app
 
 
-def test_snapshots_and_api(db: Session, tmp_path: Path) -> None:
+def test_snapshots_and_api(db: Session, tmp_path: Path, admin_auth) -> None:
     cfg = settings().model_copy(update={"report_dir": tmp_path})
     path = tmp_path / "thermal.csv"
     source = Local(tmp_path, path.name, "fixture", "detection")

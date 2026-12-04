@@ -2,6 +2,7 @@
 
 import os
 from pathlib import Path
+from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
@@ -10,7 +11,16 @@ from alembic.config import Config
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
+from app.api.auth import current_user
 from app.core.config import settings
+from app.main import app
+
+
+@pytest.fixture
+def admin_auth():
+    app.dependency_overrides[current_user] = lambda: SimpleNamespace(role="admin")
+    yield
+    app.dependency_overrides.pop(current_user, None)
 
 
 @pytest.fixture
