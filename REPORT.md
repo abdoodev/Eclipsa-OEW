@@ -90,3 +90,11 @@ The full database-enabled suite passed **73 tests**. Ruff check and format check
 ```powershell
 docker compose run --rm --no-deps -e RUN_DB_TESTS=1 -e PYTHONPATH=/data/reports/burned-area/dev-deps:/srv/backend -e LD_LIBRARY_PATH=/data/reports/burned-area/dev-deps/usr/lib/x86_64-linux-gnu -v ./backend:/srv/backend:ro api sh -ec 'ruff check --no-cache . && ruff format --no-cache --check . && pytest -q -p no:cacheprovider'
 ```
+
+## Integration branch audit - 2026-12-05
+
+Started `feat/oew-integrated-mvp` from the clean wildfire branch at `1c169bc`, preserving the Phase A and Phase B commits. The current `main` and `origin/main` refs both point to `4b70fa5`, whose tracked files contain no frontend directory. A reusable Next.js 14 / React 18 / TypeScript / Tailwind / Leaflet application exists in the available `origin/feat/oew-full-platform` ref. It includes a radar map, incident sidebar, operations drawer, playback bar, app shell, typed API module and realtime hook. Its client currently targets a different backend contract, so only the frontend tree is an integration source; its backend is not being merged.
+
+The current backend already provides detections, natural events, environmental observations, geofences, depots, industrial sources, candidate/watch incidents, burned-area estimates, and cursor-based live alert polling. It does not yet provide spread/threat/ETI outputs, alert lifecycle storage, UAV assessment/planning, mission telemetry or SSE controls. Compose currently runs only PostGIS and FastAPI. See [integration plan](docs/integration-plan.md) for the architecture and phases.
+
+This audit checkpoint contains no application behavior changes. Next: import the existing frontend files only and adapt the dashboard to the current API before adding the missing simulation backend.
