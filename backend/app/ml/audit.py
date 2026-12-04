@@ -6,6 +6,7 @@ import io
 import json
 from collections import Counter, defaultdict
 from pathlib import Path
+from statistics import fmean, median
 from tempfile import TemporaryDirectory
 
 from sqlalchemy import func, select
@@ -116,6 +117,77 @@ def quality_row(c, members, thermal, parameters):
     )
 
 
+def candidate_diagnostic(c, members, thermal, matches, source, event_source_counts):
+    """Retain the member evidence and exact limits used by the weak event lookup."""
+    frp = [p.frp for p in members if p.frp is not None and p.frp >= 0]
+    numeric_confidence = [
+        p.confidence_numeric for p in members if p.confidence_numeric is not None
+    ]
+    labels = Counter(p.confidence_label for p in members if p.confidence_label)
+    platforms = Counter(p.satellite or "missing_or_unknown" for p in members)
+    daynight = Counter(p.daynight or "missing_or_unknown" for p in members)
+    bounds = extent(members)
+    matched = [
+        dict(
+            source=item["label_source"],
+            event_id=item["event_id"],
+            categories=item["categories"],
+            observed_at=item["observed_at"],
+            witness_detection_id=item["detection_id"],
+            distance_m=item["meters"],
+            delta_seconds=item["delta_seconds"],
+        )
+        for item in matches
+    ]
+    return dict(
+        cluster_id=str(c.cluster_id),
+        source=source,
+        observation_count=len(members),
+        first_at=c.first_at.isoformat(),
+        last_at=c.last_at.isoformat(),
+        center=dict(longitude=thermal.centroid_lon, latitude=thermal.centroid_lat),
+        observed_bounds_wgs84=dict(
+            west=bounds[0], south=bounds[1], east=bounds[2], north=bounds[3]
+        ),
+        frp_mw=dict(
+            valid_count=len(frp),
+            missing_count=len(members) - len(frp),
+            minimum=min(frp, default=None),
+            median=median(frp) if frp else None,
+            mean=fmean(frp) if frp else None,
+            maximum=max(frp, default=None),
+        ),
+        source_evidence=dict(
+            platform_or_satellite_counts=dict(sorted(platforms.items())),
+            confidence_numeric=dict(
+                count=len(numeric_confidence),
+                minimum=min(numeric_confidence, default=None),
+                median=median(numeric_confidence) if numeric_confidence else None,
+                maximum=max(numeric_confidence, default=None),
+            ),
+            confidence_label_counts=dict(sorted(labels.items())),
+            daynight_counts=dict(sorted(daynight.items())),
+        ),
+        match_attempts=dict(
+            searched_sources=list(EVENT_SOURCES),
+            available_sources=dict(sorted(event_source_counts.items())),
+            spatial_tolerance_m=EVENT_KM * 1000,
+            temporal_tolerance_hours=EVENT_HOURS,
+            distance_calculation="PostGIS geography, member to event geometry",
+            timestamp_basis="timezone-aware UTC; inclusive bounds",
+            matched_geometry_count=len(matched),
+            matches=matched,
+        ),
+        verification_status="unverified",
+        verification_reason=(
+            "No dated event geometry from the available catalog matched both the "
+            "inclusive 5 km and 6 hour limits; no independent case review was supplied."
+            if not matched
+            else "The event geometry match is weak contextual evidence and is not an independent case review."
+        ),
+    )
+
+
 def audit_candidate(db, c, members, parameters, grid, review):
     cid = str(c.cluster_id)
     dates = [p.utc for p in members]
@@ -155,7 +227,7 @@ def audit_candidate(db, c, members, parameters, grid, review):
         grid_reference=grid_ref,
         annotation=annotation,
     )
-    return row, quality_row(c, members, thermal, parameters), possible
+    return row, quality_row(c, members, thermal, parameters), possible, thermal
 
 
 def prepare(db, run_id, review_csv=None, holdout_from=None):
@@ -175,17 +247,27 @@ def prepare(db, run_id, review_csv=None, holdout_from=None):
     grid, conflicts = load_grid(db)
     inventory = source_inventory(db)
     inventory.update(usable_grid_keys=len(grid), conflicting_grid_keys=conflicts)
-    rows, quality, matches, intervals = [], [], [], {}
+    rows, quality, matches, diagnostics, intervals = [], [], [], [], {}
     missing = Counter()
     for c in candidates:
         cid = str(c.cluster_id)
         intervals[cid] = c.first_at, c.last_at
-        row, quality_row_data, possible = audit_candidate(
+        row, quality_row_data, possible, thermal = audit_candidate(
             db, c, groups[c.cluster_id], run.parameters, grid, reviews.get(cid)
         )
         rows.append(row)
         quality.append(quality_row_data)
         matches.extend(possible)
+        diagnostics.append(
+            candidate_diagnostic(
+                c,
+                groups[c.cluster_id],
+                thermal,
+                possible,
+                run.source,
+                inventory["event_counts"],
+            )
+        )
         missing.update(row["missing_fields"])
     support = class_support(reviews.values())
     reasons = []
@@ -260,6 +342,7 @@ def prepare(db, run_id, review_csv=None, holdout_from=None):
         rows=rows,
         quality=quality,
         matches=matches,
+        diagnostics=diagnostics,
         readiness=report,
         provenance=dict(
             clustering_run_id=str(run_id),
@@ -303,6 +386,7 @@ def publish(bundle, root: Path):
         ),
         "cluster-quality.csv": csv_buffer.getvalue(),
         "eonet-matches.jsonl": lines(bundle["matches"]),
+        "candidate-diagnostics.jsonl": lines(bundle["diagnostics"]),
         "schema.json": json_file(bundle["schema"]),
         "readiness.json": json_file(bundle["readiness"]),
         "manifest.json": json_file(

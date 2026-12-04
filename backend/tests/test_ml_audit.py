@@ -114,6 +114,18 @@ def test_catalog_matches_and_immutable_export(db, tmp_path):
     assert unmatched["geography"]["intersects_protected_zone"] is False
     assert possible["geography"]["land_cover_class"] is None
     assert "land_cover_class" in possible["missing_fields"]
+    diagnostics = {item["cluster_id"]: item for item in bundle["diagnostics"]}
+    assert set(diagnostics) == {row["cluster_id"] for row in bundle["rows"]}
+    unmatched_diagnostic = diagnostics[unmatched["cluster_id"]]
+    assert unmatched_diagnostic["observation_count"] == 2
+    assert unmatched_diagnostic["match_attempts"]["matched_geometry_count"] == 0
+    assert unmatched_diagnostic["match_attempts"]["available_sources"] == {
+        "mentor.eonet": 5
+    }
+    assert unmatched_diagnostic["match_attempts"]["temporal_tolerance_hours"] == 6
+    assert unmatched_diagnostic["match_attempts"]["spatial_tolerance_m"] == 5000
+    assert unmatched_diagnostic["verification_status"] == "unverified"
+    assert "no independent case review" in unmatched_diagnostic["verification_reason"]
     assert set(possible["features"]) == set(bundle["schema"]["predictor_fields"])
     assert (
         not {
@@ -134,7 +146,12 @@ def test_catalog_matches_and_immutable_export(db, tmp_path):
     rows = [
         json.loads(s) for s in (directory / "features.jsonl").read_text().splitlines()
     ]
+    diagnostic_rows = [
+        json.loads(s)
+        for s in (directory / "candidate-diagnostics.jsonl").read_text().splitlines()
+    ]
     assert len(rows) == 2
+    assert len(diagnostic_rows) == 2
     assert all(
         r["feature_schema_version"] == SCHEMA_VERSION
         and r["dataset_version"] == directory.name

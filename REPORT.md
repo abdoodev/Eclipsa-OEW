@@ -10,6 +10,12 @@
 
 The number of distinct real-world incidents behind the 41 unresolved clusters is unknown. There are also zero independently documented agricultural or prescribed burns. The watch populations remain available for separate review, with 749 isolated historical detections (702 California, 47 Algeria) and 3,192 mentor detections. These 3,941 detections have no adjudicated labels and are outside the cluster totals.
 
+## Mentor dataset recheck
+
+The mentor label audit was re-run against the original local inputs and the stored `mentor.firms` snapshot. The result remains **14 candidate clusters, zero independently verified clusters, and zero eligible matches in the imported EONET event geometries**. The per-cluster diagnostic records source-field summaries and the exact matching limits/reason in [the mentor audit](docs/mentor-audit.md). No candidate was promoted. The detailed audit also records the input field inventory, parsing assumptions, incomplete regional reference coverage, and regional fire reports that are leads but do not identify any candidate incident.
+
+The four accepted Soberanes clusters still share the same CAL FIRE/IRWIN incident ID and split group. Their separate cluster geometries remain grouped as **one official incident**. Phase A's training conclusion is unchanged: there is still one independent wildfire incident and no independently verified non-fire incident, so supervised classification is unsupported.
+
 ## Evidence and review decision
 
 The California query included fires that started before August and were active during it. The August 2015 box yielded zero FIRMS detections, zero FRAP polygons and zero dated GeoMAC maps. The August 2016 box yielded 909 detections, two FRAP polygons and 70 GeoMAC perimeter records. Both years used the existing FPA-FOD point records (15 and 13 respectively). Neither year's point records matched a candidate. Algeria had 25 historical detections in 2015 and 22 in 2016, all isolated. The mentor database at migration `0003` contained 15,000 detections and 27,364 industrial inventory locations. Replaying its dated EONET audit found zero cluster matches.
