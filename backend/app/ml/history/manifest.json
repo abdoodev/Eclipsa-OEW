@@ -1,5 +1,9 @@
 {
-  "version": "fire-history-pilot-v1",
+  "version": "fire-history-pilot-v2",
+  "review_search": {
+    "max_distance_km": 2,
+    "max_date_gap_days": 1
+  },
   "periods": [
     [
       "2015-08-01",
@@ -26,6 +30,26 @@
     ]
   },
   "sources": {
+    "frap": {
+      "name": "CAL FIRE FRAP California Fire Perimeters (all)",
+      "url": "https://www.fire.ca.gov/what-we-do/fire-resource-assessment-program/fire-perimeters",
+      "version": "Firep25_1; pin layer metadata and query result in each receipt",
+      "coverage": "California pilot box with 0.04 degree margin, alarm and containment intervals overlapping the pilot",
+      "authentication": "Public ArcGIS REST query",
+      "format": "EPSG:4326 GeoJSON polygons",
+      "attribution": "CAL FIRE Fire and Resource Assessment Program and cooperating agencies",
+      "license": "See CAL FIRE Fire Perimeters use limitations and layer metadata distributed with the extract."
+    },
+    "geomac": {
+      "name": "NIFC historical GeoMAC daily perimeters",
+      "url": "https://data-nifc.opendata.arcgis.com/",
+      "version": "Historic_Geomac_Perimeters annual operational archives (2015 and 2016)",
+      "coverage": "Dated operational perimeter maps in the buffered California pilot box",
+      "authentication": "Public ArcGIS REST query",
+      "format": "EPSG:4326 GeoJSON polygons",
+      "attribution": "Incident GIS teams, GeoMAC and the National Interagency Fire Center",
+      "license": "Retain attribution and source terms in the archived layer metadata."
+    },
     "firms": {
       "name": "NASA FIRMS MODIS standard-processing country archive",
       "url": "https://firms.modaps.eosdis.nasa.gov/country/",
@@ -78,6 +102,102 @@
     }
   },
   "assets": [
+    {
+      "id": "frap-US-2015",
+      "source": "frap",
+      "country": "US",
+      "year": 2015,
+      "file": "frap_monterey_201508.geojson",
+      "url": "https://services1.arcgis.com/jUJYIo9tSA7EHvfZ/arcgis/rest/services/California_Historic_Fire_Perimeters/FeatureServer/0/query",
+      "metadata_url": "https://services1.arcgis.com/jUJYIo9tSA7EHvfZ/arcgis/rest/services/California_Historic_Fire_Perimeters/FeatureServer/0?f=json",
+      "expected_layer": "California Fire Perimeters (all)",
+      "params": {
+        "f": "geojson",
+        "where": "ALARM_DATE < DATE '2015-09-02' AND (CONT_DATE >= DATE '2015-07-31' OR (CONT_DATE IS NULL AND ALARM_DATE >= DATE '2015-07-31'))",
+        "geometry": "-122.04,35.86,-120.96,36.74",
+        "geometryType": "esriGeometryEnvelope",
+        "inSR": "4326",
+        "outSR": "4326",
+        "spatialRel": "esriSpatialRelIntersects",
+        "outFields": "OBJECTID,GlobalID,FIRE_NAME,IRWINID,INC_NUM,ALARM_DATE,CONT_DATE,AGENCY,UNIT_ID,COMMENTS",
+        "returnGeometry": "true",
+        "geometryPrecision": "6",
+        "orderByFields": "OBJECTID"
+      },
+      "mode": "public"
+    },
+    {
+      "id": "geomac-US-2015",
+      "source": "geomac",
+      "country": "US",
+      "year": 2015,
+      "file": "geomac_monterey_201508.geojson",
+      "url": "https://services3.arcgis.com/T4QMspbfLg3qTGWY/arcgis/rest/services/Historic_Geomac_Perimeters_2015/FeatureServer/0/query",
+      "metadata_url": "https://services3.arcgis.com/T4QMspbfLg3qTGWY/arcgis/rest/services/Historic_Geomac_Perimeters_2015/FeatureServer/0?f=json",
+      "expected_layer": "US_HIST_FIRE_PERIM_2015_DD83",
+      "params": {
+        "f": "geojson",
+        "where": "perimeterdatetime >= DATE '2015-07-31' AND perimeterdatetime < DATE '2015-09-02'",
+        "geometry": "-122.04,35.86,-120.96,36.74",
+        "geometryType": "esriGeometryEnvelope",
+        "inSR": "4326",
+        "outSR": "4326",
+        "spatialRel": "esriSpatialRelIntersects",
+        "outFields": "OBJECTID,uniquefireidentifier,irwinid,incidentname,perimeterdatetime,datecurrent,mapmethod,comments",
+        "returnGeometry": "true",
+        "geometryPrecision": "6",
+        "orderByFields": "OBJECTID"
+      },
+      "mode": "public"
+    },
+    {
+      "id": "frap-US-2016",
+      "source": "frap",
+      "country": "US",
+      "year": 2016,
+      "file": "frap_monterey_201608.geojson",
+      "url": "https://services1.arcgis.com/jUJYIo9tSA7EHvfZ/arcgis/rest/services/California_Historic_Fire_Perimeters/FeatureServer/0/query",
+      "metadata_url": "https://services1.arcgis.com/jUJYIo9tSA7EHvfZ/arcgis/rest/services/California_Historic_Fire_Perimeters/FeatureServer/0?f=json",
+      "expected_layer": "California Fire Perimeters (all)",
+      "params": {
+        "f": "geojson",
+        "where": "ALARM_DATE < DATE '2016-09-02' AND (CONT_DATE >= DATE '2016-07-31' OR (CONT_DATE IS NULL AND ALARM_DATE >= DATE '2016-07-31'))",
+        "geometry": "-122.04,35.86,-120.96,36.74",
+        "geometryType": "esriGeometryEnvelope",
+        "inSR": "4326",
+        "outSR": "4326",
+        "spatialRel": "esriSpatialRelIntersects",
+        "outFields": "OBJECTID,GlobalID,FIRE_NAME,IRWINID,INC_NUM,ALARM_DATE,CONT_DATE,AGENCY,UNIT_ID,COMMENTS",
+        "returnGeometry": "true",
+        "geometryPrecision": "6",
+        "orderByFields": "OBJECTID"
+      },
+      "mode": "public"
+    },
+    {
+      "id": "geomac-US-2016",
+      "source": "geomac",
+      "country": "US",
+      "year": 2016,
+      "file": "geomac_monterey_201608.geojson",
+      "url": "https://services3.arcgis.com/T4QMspbfLg3qTGWY/arcgis/rest/services/Historic_Geomac_Perimeters_2016/FeatureServer/0/query",
+      "metadata_url": "https://services3.arcgis.com/T4QMspbfLg3qTGWY/arcgis/rest/services/Historic_Geomac_Perimeters_2016/FeatureServer/0?f=json",
+      "expected_layer": "US_HIST_FIRE_PERIM_2016_DD83",
+      "params": {
+        "f": "geojson",
+        "where": "perimeterdatetime >= DATE '2016-07-31' AND perimeterdatetime < DATE '2016-09-02'",
+        "geometry": "-122.04,35.86,-120.96,36.74",
+        "geometryType": "esriGeometryEnvelope",
+        "inSR": "4326",
+        "outSR": "4326",
+        "spatialRel": "esriSpatialRelIntersects",
+        "outFields": "OBJECTID,uniquefireidentifier,irwinid,incidentname,perimeterdatetime,datecurrent,mapmethod,comments",
+        "returnGeometry": "true",
+        "geometryPrecision": "6",
+        "orderByFields": "OBJECTID"
+      },
+      "mode": "public"
+    },
     {
       "id": "firms-DZ-2015",
       "source": "firms",

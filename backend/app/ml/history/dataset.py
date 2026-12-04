@@ -8,17 +8,29 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Literal
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 from shapely.geometry import shape
 
 from app.clustering.algorithm import VERSION, Parameters, cluster, identity
-from app.ml.features import SCHEMA_VERSION, EnvironmentFeatures, extract_thermal
+from app.ml.features import (
+    SCHEMA_VERSION,
+    EnvironmentFeatures,
+    Thermal,
+    extract_thermal,
+)
 
 from .acquire import ASSETS, MANIFEST, canonical, pending_reason, sha, snapshot
 from .records import Reference, firms_members, match, raster_hits, vector_refs
 
 type BinaryClass = Literal["wildfire_associated", "verified_non_fire"]
+type NonWildfireCause = Literal[
+    "industrial", "other_non_fire", "agricultural_burn", "prescribed_burn"
+]
 CLASSES = ("wildfire_associated", "verified_non_fire")
+PREDICTOR_FIELDS = sorted(
+    (Thermal.model_fields.keys() | EnvironmentFeatures.model_fields.keys())
+    - {"centroid_lat", "centroid_lon"}
+)
 
 
 class EvidenceCase(BaseModel):
@@ -30,10 +42,24 @@ class EvidenceCase(BaseModel):
     end: date
     geometry: dict
     proposed_label: BinaryClass
+    non_wildfire_cause: NonWildfireCause | None = None
     source_url: str = Field(min_length=1)
     release: str = Field(min_length=1)
     license: str = Field(min_length=1)
     attribution: str = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def consistent_cause(self):
+        if self.non_wildfire_cause and self.proposed_label != "verified_non_fire":
+            raise ValueError("A non-wildfire cause requires a non-wildfire case")
+        return self
+
+
+class EvidencePin(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    evidence_source: str
+    evidence_id: str
+    evidence_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
 
 
 class Decision(BaseModel):
@@ -49,6 +75,17 @@ class Decision(BaseModel):
     reviewed_at: AwareDatetime
     rationale: str = Field(min_length=1)
     status: Literal["verified"]
+    supporting_evidence: list[EvidencePin] = Field(default_factory=list)
+    review_method: Literal["case_review", "same_day_ir_perimeter"] = "case_review"
+
+
+class UncertainReview(EvidencePin):
+    cluster_id: str
+    reviewer: str = Field(min_length=1)
+    reviewed_at: AwareDatetime
+    rationale: str = Field(min_length=1)
+    status: Literal["uncertain"]
+    supporting_evidence: list[EvidencePin] = Field(default_factory=list)
 
 
 def immutable(parent, name, files):
@@ -118,6 +155,7 @@ def reviewed_cases(root):
                 shape(c.geometry),
                 c.proposed_label,
                 c.country,
+                non_wildfire_cause=c.non_wildfire_cause,
             )
         )
         provenance[(source, c.source_id)] = dict(
@@ -128,9 +166,13 @@ def reviewed_cases(root):
 
 def apply_decisions(rows, decisions):
     index = {r["cluster_id"]: r for r in rows}
-    seen, identities, aliases = set(), {}, {}
+    seen, identities, aliases, causes = set(), {}, {}, {}
     for item in decisions:
-        d = Decision.model_validate(item)
+        d = (
+            UncertainReview.model_validate(item)
+            if item.get("status") == "uncertain"
+            else Decision.model_validate(item)
+        )
         row = index.get(d.cluster_id)
         if row is None or d.cluster_id in seen:
             raise ValueError("Unknown or duplicate cluster verdict")
@@ -141,26 +183,71 @@ def apply_decisions(rows, decisions):
             if (h["evidence_source"], h["evidence_id"])
             == (d.evidence_source, d.evidence_id)
         ]
-        if (
-            len(hits) != 1
-            or hits[0]["proposed_label"] != d.label
-            or hits[0]["evidence_sha256"] != d.evidence_sha256
-        ):
+        if len(hits) != 1 or hits[0]["evidence_sha256"] != d.evidence_sha256:
             raise ValueError(
                 "Verified verdict requires matching, class-specific, pinned evidence"
             )
+        supporting = []
+        for pin in d.supporting_evidence:
+            matched = [
+                h
+                for h in row["matches"]
+                if all(h.get(k) == v for k, v in pin.model_dump().items())
+            ]
+            if len(matched) != 1:
+                raise ValueError(
+                    "Supporting evidence must match the pinned cluster evidence"
+                )
+            supporting.extend(matched)
+        if isinstance(d, UncertainReview):
+            row["annotation"].update(
+                **d.model_dump(mode="json"),
+                review_status="uncertain",
+                confidence="uncertain",
+            )
+            continue
+        if hits[0]["proposed_label"] != d.label:
+            raise ValueError("Verified verdict requires class-specific pinned evidence")
+        if d.review_method == "same_day_ir_perimeter":
+            primary = hits[0]
+            members = set(row["member_ids"])
+            if not (
+                members
+                and primary["evidence_source"] == "frap"
+                and primary["event_id"]
+                and d.incident_id == primary["event_id"]
+                and set(primary["inside_during_interval"]) == members
+                and any(
+                    h["evidence_source"] == "geomac"
+                    and h["event_id"] == primary["event_id"]
+                    and h["mapping_method"] == "Infrared Image"
+                    and set(h["inside_during_interval"]) == members
+                    for h in supporting
+                )
+            ):
+                raise ValueError(
+                    "Same-day IR review requires full member coverage for the same fire"
+                )
         if identities.setdefault(d.incident_id, (d.group_id, d.label)) != (
             d.group_id,
             d.label,
         ):
             raise ValueError("Conflicting incident class or group")
-        if (
-            aliases.setdefault((d.evidence_source, d.evidence_id), d.incident_id)
-            != d.incident_id
-        ):
+        cause = hits[0].get("non_wildfire_cause")
+        if cause and causes.setdefault(d.incident_id, cause) != cause:
             raise ValueError(
-                "One evidence incident cannot become two independent incidents"
+                "Conflicting documented non-wildfire causes for one incident"
             )
+        for h in [hits[0], *supporting]:
+            key = (
+                ("irwin", h["event_id"])
+                if h.get("event_id")
+                else (h["evidence_source"], h["evidence_id"])
+            )
+            if aliases.setdefault(key, d.incident_id) != d.incident_id:
+                raise ValueError(
+                    "One evidence incident cannot become two independent incidents"
+                )
         row["annotation"] = {
             **hits[0],
             **d.model_dump(mode="json"),
@@ -190,6 +277,7 @@ def partition(rows, cutoff):
             for h in r["matches"]
             if h["evidence_source"] != "mcd64"
         )
+        keys.extend(("irwin", h["event_id"]) for h in r["matches"] if h.get("event_id"))
         for key in keys:
             parents[root(key)] = root(group)
     for r in rows:
@@ -226,10 +314,15 @@ def partition(rows, cutoff):
 
 def coverage(rows, split):
     cells = defaultdict(list)
+    non_wildfire_causes = {}
     for r in rows:
         a = r["annotation"]
         if a["review_status"] == "verified":
-            sources = [a["evidence_source"]]
+            sources = decision_sources(a)
+            if a["label"] == "verified_non_fire":
+                non_wildfire_causes.setdefault(a["incident_id"], "unspecified")
+                if cause := a.get("non_wildfire_cause"):
+                    non_wildfire_causes[a["incident_id"]] = cause
         else:
             sources = sorted({h["evidence_source"] for h in r["matches"]}) or ["none"]
         for source in sources:
@@ -272,19 +365,71 @@ def coverage(rows, split):
         s: support([r for r in split if r["partition"] == s])
         for s in ("development", "later_test", "withheld_crossing")
     }
+    minima = {"training": 30, "validation": 10, "later_test": 20}
+    group_counts = {
+        side: {
+            label: len(
+                {
+                    tuple(r["component"])
+                    for r in split
+                    if r["partition"] == side and r["label"] == label
+                }
+            )
+            for label in CLASSES
+        }
+        for side in sides
+    }
     enough = all(
-        n for side in ("development", "later_test") for n in sides[side].values()
+        group_counts["development"][label] >= minima["training"] + minima["validation"]
+        and group_counts["later_test"][label] >= minima["later_test"]
+        for label in CLASSES
     )
     return dict(
         clusters=len(rows),
         verified_clusters=len(split),
         independent_verified_incidents=support(split),
+        independent_non_wildfire_incidents_by_cause={
+            cause: sum(c == cause for c in non_wildfire_causes.values())
+            for cause in (
+                "industrial",
+                "other_non_fire",
+                "agricultural_burn",
+                "prescribed_burn",
+                "unspecified",
+            )
+        },
         by_class_country_year_source_confidence=counts,
         partition_support=sides,
-        evaluation="requires_sample_size_and_diversity_review"
-        if enough and len({tuple(r["component"]) for r in split}) > 14
-        else "blocked",
+        independent_group_support=group_counts,
+        minimum_groups_per_class=minima,
+        verification_status_counts={
+            "verified_wildfire": sum(
+                r["annotation"]["label"] == "wildfire_associated"
+                and r["annotation"]["review_status"] == "verified"
+                for r in rows
+            ),
+            "verified_non_fire": sum(
+                r["annotation"]["label"] == "verified_non_fire"
+                and r["annotation"]["review_status"] == "verified"
+                for r in rows
+            ),
+            "uncertain": sum(
+                r["annotation"]["review_status"] == "uncertain" for r in rows
+            ),
+            "unverified": sum(
+                r["annotation"]["review_status"] not in ("verified", "uncertain")
+                for r in rows
+            ),
+        },
+        evaluation="requires_sample_size_and_diversity_review" if enough else "blocked",
         clusters_with_evidence=sum(bool(r["matches"]) for r in rows),
+    )
+
+
+def decision_sources(annotation):
+    return sorted(
+        {annotation["evidence_source"]}
+        | {pin["evidence_source"] for pin in annotation.get("supporting_evidence", [])}
     )
 
 
@@ -349,7 +494,7 @@ def build(root: Path, review_file=None):
             and a["country"] in (country, "both")
         ]
         for a in ref_assets:
-            if a["source"] not in ("fpa", "atlas", "effis"):
+            if a["source"] not in ("fpa", "atlas", "effis", "frap", "geomac"):
                 continue
             records = vector_refs(
                 dict(a, region=country), found[a["id"]], receipts[a["id"]]["delivery"]
@@ -406,7 +551,7 @@ def build(root: Path, review_file=None):
             r["annotation"]
             for r in rows
             if r["annotation"]["review_status"] == "verified"
-            and r["annotation"]["evidence_source"] == source
+            and source in decision_sources(r["annotation"])
         ]
         source_counts[source] = {
             label: len({a["incident_id"] for a in verified if a["label"] == label})
@@ -421,7 +566,7 @@ def build(root: Path, review_file=None):
         source_reference_counts={
             key: len(json.loads(path.read_bytes())["features"])
             for key, path in found.items()
-            if ASSETS[key]["source"] == "fpa"
+            if ASSETS[key]["source"] in ("fpa", "frap", "geomac")
         },
         training_performed=False,
         readiness_reasons=[
@@ -438,6 +583,7 @@ def build(root: Path, review_file=None):
         receipts=receipts,
         cases=[dict(source=k[0], id=k[1], **v) for k, v in sorted(case_meta.items())],
         parameters=params.model_dump(),
+        predictor_fields=PREDICTOR_FIELDS,
         algorithm=VERSION,
         feature_schema=SCHEMA_VERSION,
         export_schema="historical-binary-v1",

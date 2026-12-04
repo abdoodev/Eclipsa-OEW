@@ -9,8 +9,11 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from xml.etree import ElementTree
 
+from shapely import make_valid
 from shapely.affinity import scale
 from shapely.geometry import Point, shape
+from shapely.ops import unary_union
+from shapely.validation import explain_validity
 
 from app.ingestion.normalize import detection
 from app.ml.features import Member
@@ -67,6 +70,11 @@ class Reference:
     geometry: object
     proposed_label: str | None
     country: str
+    event_id: str | None = None
+    name: str | None = None
+    mapping_method: str | None = None
+    geometry_repair: str | None = None
+    non_wildfire_cause: str | None = None
 
 
 def as_date(value):
@@ -103,8 +111,18 @@ def vector_refs(asset, path, delivery=None):
         collection = json.loads(path.read_bytes())
     for f in collection["features"]:
         p = f["properties"]
+        event_id = name = method = None
         if source == "fpa":
             id_, start, end = p["fod_id"], p["discovery_date"], p["cont_date"]
+            label = "wildfire_associated"
+        elif source == "frap":
+            id_, start, end = p["GlobalID"], p["ALARM_DATE"], p["CONT_DATE"]
+            event_id, name = p["IRWINID"], p["FIRE_NAME"]
+            label = "wildfire_associated"
+        elif source == "geomac":
+            id_ = f"{asset['year']}/{p['OBJECTID']}"
+            start = end = p["perimeterdatetime"]
+            event_id, name, method = p["irwinid"], p["incidentname"], p["mapmethod"]
             label = "wildfire_associated"
         elif source == "atlas":
             p = {k.lower(): v for k, v in p.items()}
@@ -118,6 +136,18 @@ def vector_refs(asset, path, delivery=None):
         if id_ is None or not str(id_).strip():
             raise ValueError("Missing reference ID")
         g = shape(f["geometry"])
+        repair = None
+        if source in ("geomac", "frap") and not g.is_valid:
+            repair = explain_validity(g)
+            g = make_valid(g)
+            if g.geom_type == "GeometryCollection":
+                g = unary_union(
+                    [
+                        part
+                        for part in g.geoms
+                        if part.geom_type in ("Polygon", "MultiPolygon")
+                    ]
+                )
         if (
             g.is_empty
             or not g.is_valid
@@ -135,25 +165,39 @@ def vector_refs(asset, path, delivery=None):
             g,
             label,
             asset.get("region", asset["country"]),
+            str(event_id).strip("{}").lower() if event_id else None,
+            name,
+            method,
+            repair,
         )
 
 
 def match(members, refs):
     hits = []
+    max_km = MANIFEST["review_search"]["max_distance_km"]
+    max_days = MANIFEST["review_search"]["max_date_gap_days"]
     for ref in refs:
         best = None
+        inside = []
         for p in members:
             day = p.utc.date()
             gap = max(0, (ref.start - day).days, (day - ref.end).days)
-            if gap > 1:
+            if gap > max_days:
                 continue
             # Local tangent-plane approximation for these midlatitude pilot boxes.
             point = Point(p.lon, p.lat)
             sx = 111.195 * math.cos(math.radians(p.lat))
-            if point.distance(ref.geometry) * min(sx, 111.195) > 2:
+            if point.distance(ref.geometry) * min(sx, 111.195) > max_km:
                 continue
-            km = scale(ref.geometry, sx, 111.195, origin=(p.lon, p.lat)).distance(point)
-            if km <= 2:
+            if ref.geometry.covers(point):
+                km = 0.0
+                if gap == 0:
+                    inside.append(p.detection_id)
+            else:
+                km = scale(ref.geometry, sx, 111.195, origin=(p.lon, p.lat)).distance(
+                    point
+                )
+            if km <= max_km:
                 witness = (km, gap, p.detection_id)
                 if best is None or witness < best:
                     best = witness
@@ -170,6 +214,22 @@ def match(members, refs):
                     proposed_label=ref.proposed_label,
                     confidence="weak",
                     review_status="pending",
+                    **(
+                        {"non_wildfire_cause": ref.non_wildfire_cause}
+                        if ref.non_wildfire_cause
+                        else {}
+                    ),
+                    **(
+                        dict(
+                            event_id=ref.event_id,
+                            event_name=ref.name,
+                            mapping_method=ref.mapping_method,
+                            geometry_repair=ref.geometry_repair,
+                            inside_during_interval=sorted(inside),
+                        )
+                        if ref.source in ("frap", "geomac")
+                        else {}
+                    ),
                 )
             )
     return sorted(hits, key=lambda h: (h["evidence_source"], h["evidence_id"]))

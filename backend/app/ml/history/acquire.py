@@ -21,6 +21,8 @@ ASSETS = {a["id"]: a for a in MANIFEST["assets"]}
 
 
 def pending_reason(asset):
+    if asset["mode"] == "public":
+        return "Public asset has not been acquired"
     if asset["mode"] == "earthdata":
         return "NASA Earthdata Login account and local EARTHDATA_TOKEN are required"
     if asset["source"] == "atlas":
@@ -87,7 +89,7 @@ def validate(asset, body):
             "frp",
         }.issubset(reader.fieldnames or []):
             raise ValueError("Expected a standard FIRMS CSV")
-    elif source in ("effis", "fpa"):
+    elif source in ("effis", "fpa", "frap", "geomac"):
         obj = json.loads(body)
         if (
             obj.get("type") != "FeatureCollection"
@@ -140,10 +142,10 @@ def acquire(root: Path, asset, *, local=None, delivery=None):
                 "Local originals require delivery URL, release, license and attribution"
             )
         body = local.read_bytes()
-    elif asset["source"] == "fpa":
+    elif "expected_layer" in asset:
         layer, _ = get(asset["metadata_url"])
         if json.loads(layer).get("name") != asset["expected_layer"]:
-            raise ValueError("USFS service edition changed")
+            raise ValueError("Unexpected reference layer")
         files["layer.json"] = layer
         query = asset["params"]
         count_query = {
@@ -157,13 +159,13 @@ def acquire(root: Path, asset, *, local=None, delivery=None):
         expected = json.loads(counts)["count"]
         if expected > json.loads(layer)["maxRecordCount"]:
             raise ValueError(
-                "USFS extract exceeds one complete page; subdivide the manifest"
+                "Reference extract exceeds one complete page; subdivide the manifest"
             )
         files["count.json"] = counts
         body, headers = get(asset["url"], query)
         validate(asset, body)
         if len(json.loads(body)["features"]) != expected:
-            raise ValueError("Incomplete or changing USFS result; retry")
+            raise ValueError("Incomplete or changing reference result; retry")
     elif asset["mode"] == "public":
         body, headers = get(asset["url"])
     elif asset["mode"] == "earthdata" and os.getenv("EARTHDATA_TOKEN"):
