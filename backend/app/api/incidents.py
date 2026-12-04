@@ -1,15 +1,17 @@
 """Stable frontend incident contract assembled from versioned DBSCAN snapshots."""
 
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Query
 from geoalchemy2.shape import to_shape
+from shapely.geometry import MultiPoint, mapping
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.db.models import (
+    BurnedAreaEstimate,
     Candidate,
     ClusterAssignment,
     ClusterRun,
@@ -74,6 +76,44 @@ class AssessmentOut(DTO):
     uncertainty: list[str]
 
 
+class FireEvidenceOut(DTO):
+    evidence_score: float
+    score_kind: Literal["unvalidated_evidence_heuristic_0_100"] = (
+        "unvalidated_evidence_heuristic_0_100"
+    )
+    tier: Literal["limited", "supporting", "independently_corroborated"]
+    confidence_reasons: list[str]
+    missing_evidence: list[str]
+
+
+class CauseOut(DTO):
+    status: Literal["insufficient_evidence"] = "insufficient_evidence"
+    label: None = None
+    reasons: list[str]
+
+
+class BurnedAreaOut(DTO):
+    estimate_version: int | None
+    burned_area_ha: float | None
+    burned_area_geojson: dict[str, Any] | None
+    reason: str | None
+    pre_scene: dict[str, Any] | None
+    post_scene: dict[str, Any] | None
+    resolution_m: float | None
+    method_version: str | None
+    valid_pixel_coverage: float | None
+    quality_flags: list[str]
+    provenance: dict[str, Any] | None
+    last_updated: datetime | None
+
+
+class FireEvidenceData(DTO):
+    """Always separate fire-existence support from incident cause."""
+
+    evidence: FireEvidenceOut
+    cause: CauseOut
+
+
 class IncidentOut(DTO):
     incident_id: str
     source: str
@@ -85,6 +125,12 @@ class IncidentOut(DTO):
     first_at: datetime
     last_at: datetime
     detection_count: int
+    candidate_boundary_geojson: dict[str, Any]
+    candidate_boundary_role: Literal["active_fire_observation_extent"] = (
+        "active_fire_observation_extent"
+    )
+    fire_evidence: FireEvidenceData
+    burned_area: BurnedAreaOut
     classification: ClassificationOut
     feature_schema_version: Literal[SCHEMA_VERSION] = SCHEMA_VERSION
     features: IncidentFeatures
@@ -144,6 +190,115 @@ def assessment(thermal: Thermal) -> AssessmentOut:
             "Observed extent describes detections, not future spread or impact.",
             "Industrial proximity is contextual evidence, not proof of cause.",
         ],
+    )
+
+
+def fire_evidence(
+    thermal: Thermal, *, status: str, burned_area_ha: float | None
+) -> FireEvidenceOut:
+    """Transparent support score; weights are unvalidated and never change status."""
+    coherence = (20.0 if status == "candidate" else 0.0) + 20.0 * min(
+        thermal.unique_observation_times / 3, 1
+    )
+    sensor = (
+        20.0 * (thermal.confidence_high_fraction or 0.0)
+        if thermal.categorical_confidence_count
+        else 0.0
+    )
+    imagery = 20.0 if burned_area_ha is not None else 0.0
+    components = {
+        "spatial_temporal_coherence": coherence,
+        "native_categorical_sensor_confidence": sensor,
+        "burned_vegetation_imagery_consistency": imagery,
+        "independent_agency_evidence": 0.0,
+    }
+    score = round(sum(components.values()), 1)
+    reasons = []
+    if status == "candidate":
+        reasons.append(
+            "Detections were grouped by the existing spatial-temporal clustering run."
+        )
+    if thermal.unique_observation_times > 1:
+        reasons.append(
+            f"The cluster has {thermal.unique_observation_times} distinct acquisition times."
+        )
+    if thermal.categorical_confidence_count:
+        reasons.append(
+            "Native categorical sensor-confidence labels are present; the score uses only the high-label fraction."
+        )
+    if burned_area_ha is not None:
+        reasons.append(
+            "A screened pre/post image change estimate is available for this candidate."
+        )
+    missing = [
+        "Independent agency evidence is not linked to this live candidate.",
+        "Cause-specific evidence is unavailable; cause remains insufficient_evidence.",
+        "This heuristic has not been calibrated or validated as a probability.",
+    ]
+    if not thermal.categorical_confidence_count:
+        missing.append(
+            "Native categorical sensor confidence is unavailable or not comparable."
+        )
+    if burned_area_ha is None:
+        missing.append(
+            "No usable burned-area image estimate is available for this candidate."
+        )
+    tier = "limited" if score < 35 else "supporting"
+    return FireEvidenceOut(
+        evidence_score=score,
+        tier=tier,
+        confidence_reasons=reasons,
+        missing_evidence=missing,
+    )
+
+
+def latest_burned_area(db: Session, run_id: UUID, cluster_ids: list[UUID]):
+    if not cluster_ids:
+        return {}
+    rows = db.scalars(
+        select(BurnedAreaEstimate)
+        .where(
+            BurnedAreaEstimate.run_id == run_id,
+            BurnedAreaEstimate.cluster_id.in_(cluster_ids),
+        )
+        .order_by(BurnedAreaEstimate.version.desc())
+    ).all()
+    result = {}
+    for row in rows:
+        result.setdefault(row.cluster_id, row)
+    return result
+
+
+def burned_area_dto(row: BurnedAreaEstimate | None) -> BurnedAreaOut:
+    if row is None:
+        return BurnedAreaOut(
+            burned_area_ha=None,
+            estimate_version=None,
+            burned_area_geojson=None,
+            reason="imagery_not_processed",
+            pre_scene=None,
+            post_scene=None,
+            resolution_m=None,
+            method_version=None,
+            valid_pixel_coverage=None,
+            quality_flags=[],
+            provenance=None,
+            last_updated=None,
+        )
+    geometry = mapping(to_shape(row.burned_area_geom)) if row.burned_area_geom else None
+    return BurnedAreaOut(
+        burned_area_ha=row.burned_area_ha,
+        estimate_version=row.version,
+        burned_area_geojson=geometry,
+        reason=row.reason,
+        pre_scene=row.pre_scene,
+        post_scene=row.post_scene,
+        resolution_m=row.resolution_m,
+        method_version=row.method_version,
+        valid_pixel_coverage=row.valid_pixel_coverage,
+        quality_flags=row.quality_flags,
+        provenance=row.provenance,
+        last_updated=row.processed_at,
     )
 
 
@@ -245,6 +400,7 @@ def incidents(db: DB, q: Annotated[IncidentQuery, Query()]):
         db, run.run_id, run.source, cluster_ids, watch_ids
     )
     output = []
+    estimates = latest_burned_area(db, run.run_id, cluster_ids)
     for row in selected:
         geom = to_shape(row["geom"])
         lon, lat = geom.x, geom.y
@@ -263,6 +419,10 @@ def incidents(db: DB, q: Annotated[IncidentQuery, Query()]):
             geography=geography,
         )
         box = row["bbox"] or [lon, lat, lon, lat]
+        observation_extent = MultiPoint(
+            [(member.lon, member.lat) for member in members]
+        )
+        burned = burned_area_dto(estimates.get(row["cluster_id"]))
         output.append(
             IncidentOut(
                 incident_id=row["incident_id"],
@@ -275,6 +435,21 @@ def incidents(db: DB, q: Annotated[IncidentQuery, Query()]):
                 first_at=row["first_at"],
                 last_at=row["last_at"],
                 detection_count=row["detection_count"],
+                candidate_boundary_geojson=mapping(observation_extent.convex_hull),
+                fire_evidence=FireEvidenceData(
+                    evidence=fire_evidence(
+                        thermal,
+                        status=row["status"],
+                        burned_area_ha=burned.burned_area_ha,
+                    ),
+                    cause=CauseOut(
+                        reasons=[
+                            "Thermal detections and vegetation-change screening do not establish fire cause.",
+                            "Industrial-source proximity, if present, is contextual and is not cause evidence.",
+                        ]
+                    ),
+                ),
+                burned_area=burned,
                 classification=ClassificationOut(),
                 features=features,
                 industrial_context=IndustrialContext(nearest_source=nearest),

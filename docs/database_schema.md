@@ -16,10 +16,11 @@ The initial Alembic revision enables PostGIS and applies a frozen SQL schema. A 
 | cluster_runs | Deterministic run_id | Source and creation index, algorithm, JSONB parameters and statistics |
 | candidate_clusters | run_id, cluster_id | Run FK, indexed WGS 84 representative point, JSONB box and summaries |
 | cluster_assignments | run_id, detection_fk | Run and detection FKs, nullable composite candidate FK, indexed membership and role |
+| burned_area_estimates | run_id, cluster_id, version | Candidate composite FK, input fingerprint idempotency, append-only history, projected-method/provenance metadata, nullable WGS 84 mask geometry |
 
 All normalized input tables have an indexed raw_id FK. Every spatial column has a GiST index. The observation fingerprint includes UTC time and normalized Shapely WKB, allowing distinct shapes at the same instant and suppressing equivalent ring orderings. No missing observation time is invented. Use a suitable projected CRS or geography for future metric distances.
 
-Revision 0002 adds only derived cluster tables. Revision 0003 adds the separate, provenance-aware industrial reference layer. Follow cluster_assignments.detection_fk to thermal_detections.id for provenance. The primary key enforces one assignment per detection per snapshot. Core and border rows require a candidate in that run. Noise and skipped rows have no candidate. Skipped rows carry a reason. See [refresh and identity rules](clustering.md).
+Revision 0002 adds only derived cluster tables. Revision 0003 adds the separate, provenance-aware industrial reference layer. Revision 0004 adds append-only, fingerprinted burned-area estimate versions; missing or unusable imagery is represented by a null area and a reason. Follow cluster_assignments.detection_fk to thermal_detections.id for provenance. The primary key enforces one assignment per detection per snapshot. Core and border rows require a candidate in that run. Noise and skipped rows have no candidate. Skipped rows carry a reason. See [refresh and identity rules](clustering.md) and [burned-area processing](burned_area.md).
 
 To trace a catalog row, join its raw_id to raw_source_records.id and then join run_id. For example, inspect grid conflicts from a recent import in a private SQL session.
 

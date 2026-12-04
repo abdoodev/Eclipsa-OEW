@@ -3,13 +3,19 @@ from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, ConfigDict
+from shapely.geometry import Point as ShapePoint
+from shapely.geometry import box, mapping
 
 from app.api.incidents import (
     AssessmentOut,
+    CauseOut,
     ClassificationOut,
+    FireEvidenceData,
     IncidentFeatures,
     IncidentOut,
     IndustrialContext,
+    burned_area_dto,
+    fire_evidence,
 )
 from app.core.config import settings
 from app.ml.features import EnvironmentFeatures, Geography, Thermal
@@ -51,6 +57,14 @@ def common_incident(item):
     }.get(prototype.get("reference_status"), "not_evaluated")
     status = item.get("status", "candidate")
     probabilities = item.get("probabilities")
+    bbox = item.get("bbox", [center.coordinates[0], center.coordinates[1]] * 2)
+    west, south, east, north = bbox
+    observation_extent = (
+        box(west, south, east, north)
+        if west < east and south < north
+        else ShapePoint(center.coordinates)
+    )
+    burned_area = burned_area_dto(None)
     return IncidentOut(
         incident_id=f"live:{item['cluster_id']}",
         source="live.satellite",
@@ -58,12 +72,23 @@ def common_incident(item):
         cluster_id=UUID(item["cluster_id"]),
         status=status,
         center=center,
-        bbox=tuple(
-            item.get("bbox", [center.coordinates[0], center.coordinates[1]] * 2)
-        ),
+        bbox=tuple(bbox),
         first_at=item.get("first_at", item["observation_time"]),
         last_at=item.get("last_at", item["observation_time"]),
         detection_count=thermal.detection_count,
+        candidate_boundary_geojson=mapping(observation_extent),
+        fire_evidence=FireEvidenceData(
+            evidence=fire_evidence(
+                thermal, status=status, burned_area_ha=burned_area.burned_area_ha
+            ),
+            cause=CauseOut(
+                reasons=[
+                    "The live alert contains active-fire observations only.",
+                    "Cause evidence has not been independently linked.",
+                ]
+            ),
+        ),
+        burned_area=burned_area,
         classification=ClassificationOut(
             status="model_output" if probabilities is not None else "not_trained",
             probabilities=probabilities,

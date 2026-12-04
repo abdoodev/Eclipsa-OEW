@@ -204,6 +204,42 @@ class Candidate(Base):
     max_frp_mw: Mapped[float | None]
 
 
+class BurnedAreaEstimate(Base):
+    """Append-only image-derived estimate versions for an incident candidate."""
+
+    __tablename__ = "burned_area_estimates"
+    __table_args__ = (
+        UniqueConstraint("run_id", "cluster_id", "input_fingerprint"),
+        UniqueConstraint("run_id", "cluster_id", "version"),
+        ForeignKeyConstraint(
+            ["run_id", "cluster_id"],
+            ["candidate_clusters.run_id", "candidate_clusters.cluster_id"],
+        ),
+        Index("ix_burned_area_latest", "run_id", "cluster_id", "processed_at"),
+        CheckConstraint("burned_area_ha IS NULL OR burned_area_ha >= 0"),
+        CheckConstraint("version > 0"),
+        CheckConstraint(
+            "valid_pixel_coverage IS NULL OR (valid_pixel_coverage >= 0 AND valid_pixel_coverage <= 1)"
+        ),
+    )
+    estimate_id: Mapped[UUID] = col(primary_key=True, default=uuid4)
+    run_id: Mapped[UUID]
+    cluster_id: Mapped[UUID]
+    input_fingerprint: Mapped[str]
+    version: Mapped[int]
+    processed_at: Mapped[datetime] = col(server_default=func.now())
+    method_version: Mapped[str]
+    burned_area_ha: Mapped[float | None]
+    burned_area_geom = col(Geometry("GEOMETRY", srid=4326), nullable=True)
+    reason: Mapped[str | None]
+    pre_scene: Mapped[dict | None]
+    post_scene: Mapped[dict | None]
+    resolution_m: Mapped[float | None]
+    valid_pixel_coverage: Mapped[float | None]
+    quality_flags: Mapped[list]
+    provenance: Mapped[dict]
+
+
 class ClusterAssignment(Base):
     __tablename__ = "cluster_assignments"
     __table_args__ = (

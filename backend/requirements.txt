@@ -6,6 +6,8 @@ alembic==1.20.1
 GeoAlchemy2==0.19.0
 psycopg[binary]==3.3.9
 shapely==2.2.0
+rasterio==1.5.2
+pyproj==3.8.0
 uvicorn==0.40.0
 httpx==0.28.1
 openpyxl==3.1.5

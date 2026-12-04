@@ -54,3 +54,39 @@ Work started from `e205175` on `feat/wildfire-intelligence`. The checkpoint chan
 ```powershell
 docker compose run --rm --no-deps -e RUN_DB_TESTS=1 -v ./backend:/srv/backend:ro api sh -ec 'ruff check --no-cache . && ruff format --no-cache --check . && pytest -q -p no:cacheprovider'
 ```
+
+## Phase B - burned-area imagery MVP
+
+The mentor audit is committed separately before this phase. Phase B does not fit a classifier. It adds a distinct Sentinel-2 L2A dNBR screening pipeline, an append-only burned-area estimate table, nullable API output, and an explainable but uncalibrated fire-evidence heuristic. Cause remains `insufficient_evidence` unless separate evidence is linked.
+
+The Soberanes demo groups the same four Phase A verified FIRMS clusters under one official CAL FIRE/IRWIN incident. It uses the 20 reviewed FIRMS points to form a convex-hull AOI and expands that AOI by 5 km for both search and processing. No official perimeter enters AOI creation, scene selection, cloud masking, or mask generation. The official FRAP perimeter is loaded only after the mask is produced, for evaluation and the map outline.
+
+**Real run:** 23,197.6199 ha estimated from two 20 m Sentinel-2 tiles, with 0.955308 valid-pixel coverage. The selected pre scenes were 2016-06-24 (T10SEF, 0.226824% scene cloud) and 2016-07-14 (T10SFF, 6.199614%). Both post scenes were acquired 2016-10-22 (T10SEF, 41.037152%; T10SFF, 7.295629%). All used processing baseline 02.12. Scene-wide cloud percentage is recorded; SCL classes remove local invalid, shadow, cloud, cirrus and snow cells.
+
+Compared with the full CAL FIRE FRAP perimeter (53,460.7063 ha, measured in EPSG:5070), the dNBR mask has 21,325.2071 ha intersection, 0.385397 IoU, 0.919284 mask precision and 0.398895 perimeter recall. Its area is 30,263.0864 ha below the reference. This is a screening result with substantial omission; it is not an authoritative burned boundary. The AOI is driven by thermal points, dNBR/NDVI thresholds are heuristic, and the estimate must not be used as a final impact total.
+
+![Soberanes Sentinel-2 mask and evaluation reference](docs/assets/soberanes-evaluation.png)
+
+The generated unsimplified estimate and its provenance are in the ignored output directory `data/reports/burned-area/soberanes-v1/`. It contains `soberanes-burned-area.geojson`, a separate reference-only GeoJSON, the full evaluation JSON, and the SVG map. The committed SVG and PNG above are the display artifacts; map simplification does not change stored geometry, area, or evaluation.
+
+The API processor stores nullable area/geometry, scene metadata, resolution, valid coverage, method version, quality flags, provenance, and append-only estimate versions. Reprocessing an identical scene pair is idempotent; new source scenes create a new row and keep earlier versions. The `/incidents` response distinguishes `candidate_boundary_geojson` (observation centers) from `burned_area.burned_area_geojson` (image mask). Unknown area remains null with a reason such as `no_post_event_scene`, `clouded_imagery`, `insufficient_valid_pixels`, or `empty_mask`.
+
+Dependencies added: Rasterio 1.5.2 for COG window reads, SCL/NBR processing and polygonization; pyproj 3.8.0 for UTM and equal-area projection; `libexpat1` for Rasterio's manylinux wheel. Existing NumPy and Shapely are reused. Planetary Computer's STAC and Sentinel-2 collection token endpoints are public; no user credential or `.env` variable is needed. The short-lived SAS token stays in memory. Network access is required to search and read the COG assets.
+
+The demo command from the repository root, after rebuilding the API image, is:
+
+```powershell
+docker compose run --rm --no-deps -v ./backend:/srv/backend:ro api python -m app.imagery.soberanes_demo --root /data/reports/historical/pilot-v1 --output /data/reports/burned-area/soberanes-v1
+```
+
+For this run, `docker compose build api` could not reinstall the existing pinned `fastapi==0.129.2` from the configured package index. I ran against the already-installed API image with the pinned Linux Rasterio/pyproj wheels and `libexpat1` provided from ignored `data/reports/burned-area/` paths. The successful command was:
+
+```powershell
+docker compose run --rm --no-deps -e PYTHONPATH=/data/reports/burned-area/dev-deps:/srv/backend -e LD_LIBRARY_PATH=/data/reports/burned-area/dev-deps/usr/lib/x86_64-linux-gnu -v ./backend:/srv/backend:ro api python -m app.imagery.soberanes_demo --root /data/reports/historical/pilot-v1 --output /data/reports/burned-area/soberanes-v1
+```
+
+The full database-enabled suite passed **73 tests**. Ruff check and format check passed. Alembic upgrade and schema consistency checks passed on disposable database fixtures. Starlette emitted one existing anyio deprecation warning.
+
+```powershell
+docker compose run --rm --no-deps -e RUN_DB_TESTS=1 -e PYTHONPATH=/data/reports/burned-area/dev-deps:/srv/backend -e LD_LIBRARY_PATH=/data/reports/burned-area/dev-deps/usr/lib/x86_64-linux-gnu -v ./backend:/srv/backend:ro api sh -ec 'ruff check --no-cache . && ruff format --no-cache --check . && pytest -q -p no:cacheprovider'
+```
