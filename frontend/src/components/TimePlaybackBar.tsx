@@ -46,42 +46,37 @@ export default function TimePlaybackBar({
 
   return (
     <div className="oew-glass-card rounded-2xl px-3.5 py-2 pointer-events-auto flex flex-col gap-1.5">
-      {/* Layer Toggles & Basemap Segmented Pill */}
-      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-        <div className="flex items-center gap-1 flex-wrap">
-          <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1 mr-1">
-            <Layers className="w-3.5 h-3.5" />
-          </span>
-          {LAYER_LABELS.map((item) => {
-            const on = layers[item.key];
-            return (
-              <button
-                key={item.key}
-                onClick={() => onToggleLayer(item.key)}
-                className={`px-2 py-0.5 rounded-full border flex items-center gap-1.5 transition-colors ${
-                  on
-                    ? "bg-slate-900 border-slate-900 text-white dark:bg-white dark:border-white dark:text-slate-950 font-medium"
-                    : "bg-white/60 border-slate-200 text-slate-500 dark:bg-white/5 dark:border-white/10 dark:text-slate-400"
-                }`}
-              >
-                <span className={`w-2 h-2 rounded-full ${item.dot}`} />
-                {item.label}
-              </button>
-            );
-          })}
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={onToggleBasemap}
-            className="px-2.5 py-0.5 rounded-full border border-slate-300 dark:border-white/20 bg-white/80 dark:bg-white/10 text-slate-800 dark:text-white font-medium hover:opacity-90"
-            title="Switch free keyless basemap"
-          >
-            {basemap === "dark" ? "Vector Map" : "Satellite"}
-          </button>
-          <span className="hidden xl:inline text-[10px] text-slate-500 dark:text-slate-400">
-            Dashed = Estimated • Green = Verified
-          </span>
-        </div>
+      {/* Single-line Layer Toggles & Basemap Pill */}
+      <div className="flex items-center justify-center gap-1.5 flex-nowrap whitespace-nowrap overflow-x-auto oew-no-scrollbar text-[11px]">
+        <span className="text-slate-500 dark:text-slate-400 flex items-center shrink-0 mr-0.5">
+          <Layers className="w-3.5 h-3.5" />
+        </span>
+        {LAYER_LABELS.map((item) => {
+          const on = layers[item.key];
+          return (
+            <button
+              key={item.key}
+              type="button"
+              onClick={() => onToggleLayer(item.key)}
+              className={`px-2 py-0.5 rounded-full border flex items-center gap-1.5 shrink-0 transition-colors ${
+                on
+                  ? "bg-slate-900 border-slate-900 text-white dark:bg-white dark:border-white dark:text-slate-950 font-medium"
+                  : "bg-white/60 border-slate-200 text-slate-500 dark:bg-white/5 dark:border-white/10 dark:text-slate-400"
+              }`}
+            >
+              <span className={`w-2 h-2 rounded-full ${item.dot}`} />
+              {item.label}
+            </button>
+          );
+        })}
+        <button
+          type="button"
+          onClick={onToggleBasemap}
+          className="px-2.5 py-0.5 rounded-full border border-slate-300 dark:border-white/20 bg-white/80 dark:bg-white/10 text-slate-800 dark:text-white font-medium hover:opacity-90 shrink-0 ml-1"
+          title="Switch free keyless basemap"
+        >
+          {basemap === "dark" ? "Vector Map" : "Satellite"}
+        </button>
       </div>
 
       {/* Time Slider */}

@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { Megaphone, RefreshCw, ShieldAlert } from "lucide-react";
 import AppShell from "@/components/shared/AppShell";
+import GlassSelect from "@/components/shared/GlassSelect";
 import { useRequireRole } from "@/lib/auth";
 import { oewApi } from "@/lib/api";
 import type { Incident, PublicWarningItem } from "@/types/oew";
@@ -118,7 +119,7 @@ export default function AdminWarningsPage() {
           <button
             type="button"
             onClick={() => void loadAll()}
-            className="flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-white/15 bg-white/90 dark:bg-[#0c142a]/90 backdrop-blur-md px-3 py-2 text-xs text-slate-800 dark:text-slate-100 hover:bg-slate-200/80 dark:hover:bg-white/15"
+            className="flex items-center gap-1.5 rounded-full oew-glass-pill px-3.5 py-2 text-xs font-medium text-slate-800 dark:text-slate-100"
           >
             <RefreshCw className="h-3.5 w-3.5" />
             Refresh
@@ -149,18 +150,19 @@ export default function AdminWarningsPage() {
               <label className="mb-1 block text-xs text-slate-500 dark:text-slate-400">
                 Link Incident (generates danger polygon)
               </label>
-              <select
+              <GlassSelect
                 value={incidentId}
-                onChange={(e) => setIncidentId(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-white/5 px-3 py-2 text-xs text-slate-900 dark:text-white"
-              >
-                <option value="">No specific incident polygon</option>
-                {incidents.map((inc) => (
-                  <option key={inc.id} value={inc.id}>
-                    {inc.incident_code} — {inc.name} ({inc.severity})
-                  </option>
-                ))}
-              </select>
+                onChange={setIncidentId}
+                aria-label="Link Incident"
+                className="w-full"
+                options={[
+                  { value: "", label: "No specific incident polygon" },
+                  ...incidents.map((inc) => ({
+                    value: String(inc.id),
+                    label: `${inc.incident_code} — ${inc.name} (${inc.severity})`,
+                  })),
+                ]}
+              />
             </div>
             <div>
               <label className="mb-1 block text-xs text-slate-500 dark:text-slate-400">Title</label>
@@ -187,15 +189,17 @@ export default function AdminWarningsPage() {
               </div>
               <div>
                 <label className="mb-1 block text-xs text-slate-500 dark:text-slate-400">Severity</label>
-                <select
+                <GlassSelect
                   value={severity}
-                  onChange={(e) => setSeverity(e.target.value)}
-                  className="w-full rounded-lg border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-white/5 px-3 py-2 text-xs text-slate-900 dark:text-white"
-                >
-                  <option value="MODERATE">MODERATE</option>
-                  <option value="HIGH">HIGH</option>
-                  <option value="CRITICAL">CRITICAL</option>
-                </select>
+                  onChange={setSeverity}
+                  aria-label="Severity"
+                  className="w-full"
+                  options={[
+                    { value: "MODERATE", label: "MODERATE" },
+                    { value: "HIGH", label: "HIGH" },
+                    { value: "CRITICAL", label: "CRITICAL" },
+                  ]}
+                />
               </div>
             </div>
             <div>

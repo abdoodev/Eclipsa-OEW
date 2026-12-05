@@ -327,7 +327,7 @@ export default function CitizenAlertsPage() {
             </button>
             <Link
               href="/user/map"
-              className="flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-white/15 bg-white/90 dark:bg-[#0c142a]/90 backdrop-blur-md px-3 py-2 text-xs text-slate-800 dark:text-slate-100 hover:bg-slate-200/80 dark:hover:bg-white/15"
+              className="flex items-center gap-1.5 rounded-full oew-glass-pill px-3.5 py-2 text-xs font-medium text-slate-800 dark:text-slate-100"
             >
               <Compass className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />
               Open Public Map
@@ -335,7 +335,7 @@ export default function CitizenAlertsPage() {
             <button
               type="button"
               onClick={() => void syncFromCookiesAndFetch()}
-              className="flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-white/15 bg-white/90 dark:bg-[#0c142a]/90 backdrop-blur-md px-3 py-2 text-xs text-slate-800 dark:text-slate-100 hover:bg-slate-200/80 dark:hover:bg-white/15"
+              className="flex items-center gap-1.5 rounded-full oew-glass-pill px-3.5 py-2 text-xs font-medium text-slate-800 dark:text-slate-100"
             >
               <RefreshCw className="h-3.5 w-3.5" />
               Refresh Alerts
@@ -683,7 +683,7 @@ function AlertCard({
         </span>
       </div>
       <p className="text-slate-800 dark:text-slate-100">{warning.public_message}</p>
-      <p className="rounded bg-slate-50/90 dark:bg-white/5 p-2 text-[11px] text-slate-700 dark:text-slate-200">
+      <p className="rounded-xl oew-glass-sub p-2.5 text-[11px] text-slate-700 dark:text-slate-200">
         <strong>Guidance:</strong> {warning.safety_instructions}
       </p>
     </div>

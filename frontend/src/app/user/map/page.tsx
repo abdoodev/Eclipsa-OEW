@@ -14,6 +14,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import AppShell from "@/components/shared/AppShell";
+import GlassSelect from "@/components/shared/GlassSelect";
 import { useRequireRole } from "@/lib/auth";
 import { oewApi } from "@/lib/api";
 import {
@@ -187,14 +188,14 @@ export default function CitizenPublicMapPage() {
               onClick={() =>
                 setBasemap((b) => (b === "dark" ? "satellite" : "dark"))
               }
-              className="rounded-lg border border-slate-200 dark:border-white/15 bg-white/90 dark:bg-[#0c142a]/90 backdrop-blur-md px-3 py-2 text-xs text-slate-800 dark:text-slate-100 hover:bg-slate-200/80 dark:hover:bg-white/15"
+              className="rounded-full oew-glass-pill px-3.5 py-2 text-xs font-medium text-slate-800 dark:text-slate-100"
             >
               Basemap: {basemap === "dark" ? "Dark" : "Satellite"}
             </button>
             <button
               type="button"
               onClick={() => void loadAll()}
-              className="flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-white/15 bg-white/90 dark:bg-[#0c142a]/90 backdrop-blur-md px-3 py-2 text-xs text-slate-800 dark:text-slate-100 hover:bg-slate-200/80 dark:hover:bg-white/15"
+              className="flex items-center gap-1.5 rounded-full oew-glass-pill px-3.5 py-2 text-xs font-medium text-slate-800 dark:text-slate-100"
             >
               <RefreshCw className="h-3.5 w-3.5" />
               Refresh
@@ -259,7 +260,7 @@ export default function CitizenPublicMapPage() {
         )}
 
         <div className="grid gap-6 lg:grid-cols-3">
-          <div className="lg:col-span-2 overflow-hidden rounded-xl border border-slate-200/80 dark:border-white/10 bg-white/90 dark:bg-[#0c142a]/90 backdrop-blur-md">
+          <div className="lg:col-span-2 overflow-hidden rounded-2xl oew-glass-card">
             <div className="flex items-center justify-between border-b border-slate-200/80 dark:border-white/10 px-4 py-2.5 text-xs">
               <span className="flex items-center gap-2 font-semibold text-slate-900 dark:text-white">
                 <Compass className="h-4 w-4 text-amber-400" />
@@ -344,7 +345,7 @@ export default function CitizenPublicMapPage() {
                   </div>
                   <p className="text-[11px] text-amber-800 dark:text-amber-200">Area: {w.area_summary}</p>
                   <p className="text-slate-800 dark:text-slate-100">{w.public_message}</p>
-                  <p className="rounded bg-slate-50/90 dark:bg-white/5 p-2 text-[11px] text-slate-700 dark:text-slate-200">
+                  <p className="rounded-xl oew-glass-sub p-2 text-[11px] text-slate-700 dark:text-slate-200">
                     <strong>Safety Guidance:</strong> {w.safety_instructions}
                   </p>
                 </div>
@@ -402,16 +403,18 @@ export default function CitizenPublicMapPage() {
             </p>
             <div>
               <label className="mb-1 block text-xs text-slate-500 dark:text-slate-400">Observation Type</label>
-              <select
+              <GlassSelect
                 value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-white/5 px-3 py-2 text-xs text-slate-900 dark:text-white"
-              >
-                <option value="SMOKE_PLUME">Visible Smoke Plume</option>
-                <option value="OPEN_FLAME">Active Flame / Brush Fire</option>
-                <option value="BURNING_SMELL">Strong Smoke Odor / Embers</option>
-                <option value="OTHER">Other Wildfire Hazard</option>
-              </select>
+                onChange={setCategory}
+                aria-label="Observation Type"
+                className="w-full"
+                options={[
+                  { value: "SMOKE_PLUME", label: "Visible Smoke Plume" },
+                  { value: "OPEN_FLAME", label: "Active Flame / Brush Fire" },
+                  { value: "BURNING_SMELL", label: "Strong Smoke Odor / Embers" },
+                  { value: "OTHER", label: "Other Wildfire Hazard" },
+                ]}
+              />
             </div>
             <div>
               <label className="mb-1 block text-xs text-slate-500 dark:text-slate-400">
@@ -475,7 +478,7 @@ export default function CitizenPublicMapPage() {
               {myReports.map((rep) => (
                 <div
                   key={rep.id}
-                  className="rounded-lg border border-slate-200/80 dark:border-white/10 bg-slate-50/90 dark:bg-white/5 p-3 text-xs space-y-1"
+                  className="rounded-xl oew-glass-sub p-3 text-xs space-y-1"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-semibold text-slate-900 dark:text-white">{rep.category}</span>

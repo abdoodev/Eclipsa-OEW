@@ -59,7 +59,7 @@ export default function AdminLogsPage() {
             <button
               type="button"
               onClick={() => void loadLogs(actionFilter)}
-              className="flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-white/15 bg-white/90 dark:bg-[#0c142a]/90 backdrop-blur-md px-3 py-2 text-xs text-slate-800 dark:text-slate-100 hover:bg-slate-200/80 dark:hover:bg-white/15"
+              className="flex items-center gap-1.5 rounded-full oew-glass-pill px-3.5 py-2 text-xs font-medium text-slate-800 dark:text-slate-100"
             >
               <RefreshCw className="h-3.5 w-3.5" />
               Filter

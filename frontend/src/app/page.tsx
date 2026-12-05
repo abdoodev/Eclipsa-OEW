@@ -3,8 +3,8 @@
 import dynamic from "next/dynamic";
 import AppShell from "@/components/shared/AppShell";
 
-const AdminOperationsView = dynamic(
-  () => import("@/components/maps/AdminOperationsView"),
+const IncidentOperationsView = dynamic(
+  () => import("@/components/maps/IncidentOperationsView"),
   {
     ssr: false,
     loading: () => (
@@ -18,7 +18,7 @@ const AdminOperationsView = dynamic(
 export default function HomePage() {
   return (
     <AppShell fullBleed operatorMode>
-      <AdminOperationsView />
+      <IncidentOperationsView />
     </AppShell>
   );
 }

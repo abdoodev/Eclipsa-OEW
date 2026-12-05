@@ -4,6 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Moon, ShieldCheck, Sun } from "lucide-react";
+import AuthEarthBackdrop, {
+  BrandCrest,
+} from "@/components/shared/AuthEarthBackdrop";
 import { roleHomePath, useAuth } from "@/lib/auth";
 import { useTheme } from "@/lib/theme";
 
@@ -41,17 +44,24 @@ export default function CitizenRegisterPage() {
   };
 
   return (
-    <div className="min-h-screen oew-canvas-bg flex items-center justify-center p-4 relative">
+    <div className="relative min-h-screen flex items-center justify-center p-4 overflow-hidden text-slate-900 dark:text-white">
+      <AuthEarthBackdrop />
+      <div className="fixed top-5 left-6 z-20 flex items-center gap-2.5 text-slate-900 dark:text-white">
+        <BrandCrest className="w-8 h-8" />
+        <span className="h-5 w-px bg-slate-400/50 dark:bg-white/25" />
+        <span className="text-sm font-bold tracking-tight">ECLIPSA &bull; OEW</span>
+      </div>
       <button
         type="button"
         onClick={toggleTheme}
         title="Toggle Light / Dark Galaxy theme"
-        className="fixed top-4 right-4 oew-glass-card p-2.5 rounded-2xl text-slate-700 dark:text-white"
+        className="fixed top-5 right-6 z-20 flex items-center gap-1.5 rounded-full border border-white/60 dark:border-white/20 bg-white/55 dark:bg-black/45 backdrop-blur-md px-3.5 py-1.5 text-xs font-medium text-slate-800 dark:text-white shadow-sm"
       >
-        {theme === "light" ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
+        {theme === "light" ? <Moon className="w-3.5 h-3.5" /> : <Sun className="w-3.5 h-3.5" />}
+        <span>{theme === "light" ? "Galaxy" : "Light"}</span>
       </button>
 
-      <div className="w-full max-w-md oew-glass-card rounded-3xl p-8 space-y-5">
+      <div className="relative z-10 w-full max-w-md rounded-[28px] border border-white/70 dark:border-white/15 bg-white/65 dark:bg-[#0b0d14]/75 backdrop-blur-2xl shadow-2xl p-8 space-y-5">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-2xl bg-slate-900 text-white dark:bg-white dark:text-slate-950 flex items-center justify-center">
             <ShieldCheck className="w-5 h-5" />

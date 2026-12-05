@@ -371,6 +371,11 @@ export interface AdminStats {
   pending_citizen_reports: number;
   total_users: number;
   latest_detection_at: string | null;
+  detections_by_date?: Array<{
+    date: string;
+    total: number;
+    wildfire: number;
+  }>;
 }
 
 export interface InterventionItem {
@@ -411,6 +416,7 @@ export interface FieldReportItem {
   team_id: number | null;
   team_code: string | null;
   author_email: string | null;
+  title?: string | null;
   category: string;
   description: string;
   observed_at: string;
@@ -511,14 +517,28 @@ export interface NotificationItem {
   created_at: string;
 }
 
+export interface InterventionHistoryItem {
+  id: number;
+  intervention_id: number;
+  changed_by_email: string | null;
+  previous_status: string | null;
+  new_status: string;
+  comment: string | null;
+  created_at: string;
+}
+
 export interface TeamDroneAlertItem {
   id: number;
   incident_id: number;
   incident_code: string;
   severity: string;
   message: string;
+  advisory_summary?: string | null;
+  review_status?: string;
+  suppressed_count?: number;
   created_at: string;
   acknowledged: boolean;
+  acknowledged_at?: string | null;
   simulated: boolean;
 }
 
@@ -530,6 +550,273 @@ export interface TeamMembershipInfo {
   is_leader: boolean;
   assigned_incident_id: number | null;
   eta_min: number | null;
+  region?: string | null;
+  station_lat?: number | null;
+  station_lon?: number | null;
+  updated_at?: string | null;
+}
+
+export interface TeamOverview {
+  team_id: number;
+  team_code: string;
+  team_name: string;
+  organization: string;
+  region: string;
+  station_lat: number;
+  station_lon: number;
+  current_lat: number;
+  current_lon: number;
+  administrative_status: string;
+  availability_status: string;
+  user_role: string;
+  is_leader: boolean;
+  leader_name: string | null;
+  leader_email: string | null;
+  total_members: number;
+  assigned_incident_id: number | null;
+  assigned_incident_code: string | null;
+  eta_min: number | null;
+  updated_at: string | null;
+}
+
+export interface TeamMemberItem {
+  id: number;
+  full_name: string;
+  email: string;
+  phone: string | null;
+  role: string;
+  is_leader: boolean;
+  is_active: boolean;
+  assigned_region: string;
+  availability_status: string;
+  created_at: string;
+}
+
+export interface TeamDashboardData {
+  team_id: number;
+  team_code: string;
+  team_name: string;
+  region: string;
+  is_leader: boolean;
+  kpis: {
+    assigned_incidents_count: number;
+    ongoing_assignments_count: number;
+    critical_assigned_incidents_count: number;
+    unacknowledged_relevant_alerts: number;
+    critical_unacknowledged_alerts: number;
+    total_members: number;
+    availability_status: string;
+    has_leader: boolean;
+    leader_name: string | null;
+    total_reports: number;
+    pending_review_reports: number;
+    reviewed_reports: number;
+  };
+  thermal_activity: {
+    period: string;
+    latest_update: string | null;
+    series: Array<{
+      incident_id: number;
+      incident_code: string;
+      incident_name: string;
+      sources: string[];
+      points: Array<{ timestamp: string; count: number }>;
+    }>;
+  };
+  intervention_history: {
+    period: string;
+    latest_update: string | null;
+    series: Array<{
+      date: string;
+      new_records: number;
+      completed_records: number;
+      other_updates: number;
+    }>;
+  };
+}
+
+export interface TeamIncidentItem extends Incident {
+  region: string;
+  classification: string;
+  intervention_id: number | null;
+  intervention_status: string | null;
+  assigned_at: string | null;
+  intervention_updated_at: string | null;
+  assigned_team_code: string | null;
+  assigned_team_name: string | null;
+}
+
+export interface LiveWeatherObservation {
+  source: string;
+  latitude: number;
+  longitude: number;
+  wind_speed_kmh: number;
+  wind_from_deg: number;
+  downwind_bearing_deg: number;
+  temperature_c: number | null;
+  relative_humidity_pct?: number | null;
+  precipitation_mm?: number | null;
+  observed_at: string;
+}
+
+export interface TeamIncidentDetail {
+  overview: Incident & {
+    region: string;
+    classification: string;
+    thermal_trend: string;
+    assigned_team_code: string | null;
+    assigned_team_name: string | null;
+    current_intervention_status: string | null;
+    latest_reviewed_update: {
+      category: string;
+      description: string;
+      created_at: string;
+    } | null;
+    is_team_leader: boolean;
+  };
+  thermal: {
+    observations: Array<{
+      id: number;
+      detection_id: string;
+      satellite: string | null;
+      instrument: string | null;
+      acq_time: string;
+      frp_mw: number | null;
+      confidence_raw: string | null;
+      confidence_level: string | null;
+      confidence_pct: number | null;
+      classification: string | null;
+      latitude: number;
+      longitude: number;
+    }>;
+    frp_observations: Array<{
+      observation_id: string;
+      timestamp: string;
+      frp_mw: number;
+      satellite: string;
+    }>;
+    detections_over_time: Array<{ window: string; count: number }>;
+    by_satellite: Array<{ satellite: string; count: number }>;
+    by_confidence: Array<{ confidence: string; count: number }>;
+  };
+  historical_trace: {
+    events: Array<{
+      timestamp: string;
+      event_type: string;
+      title: string;
+      detail: string;
+    }>;
+    snapshots: IncidentSnapshot[];
+  };
+  environmental: {
+    current_observation: LiveWeatherObservation | null;
+    historical_grid: Array<{
+      timestamp: string;
+      grid_id: string;
+      wind_speed_kmh: number;
+      wind_bearing_deg: number;
+      terrain_slope_deg: number;
+      fuel_dryness_index: number;
+      temperature_c: number | null;
+      relative_humidity_pct: number | null;
+      precipitation_mm: number | null;
+      land_cover: string | null;
+    }>;
+    latest_projection_context: {
+      wind_speed_kmh: number;
+      wind_bearing_deg: number;
+      terrain_slope_deg: number;
+      fuel_dryness_index: number;
+      reference_time: string;
+    } | null;
+    unavailable_fields: string[];
+  };
+  protected_zones: Array<{
+    zone_id: string;
+    zone_name: string;
+    zone_type: string;
+    priority: string;
+    intersects_now: boolean;
+    intersects_1h: boolean;
+    intersects_3h: boolean;
+    intersects_6h: boolean;
+    distance_km: number;
+    eti_hours: number | null;
+    assessment_status: string;
+    computed_at: string;
+  }>;
+  sanitized_uav_recon: {
+    simulations: Array<{
+      id: number;
+      mission_code: string;
+      status: string;
+      coverage_summary: string;
+      reviewed_findings: string;
+      review_timestamp: string;
+      simulation_disclaimer: string;
+    }>;
+    advisories: Array<{
+      id: number;
+      severity: string;
+      summary: string;
+      acknowledged: boolean;
+      suppressed_count: number;
+      created_at: string;
+    }>;
+  };
+  related_alerts: Array<{
+    id: number;
+    alert_type: string;
+    severity: string;
+    message: string;
+    acknowledged: boolean;
+    resolved: boolean;
+    created_at: string;
+  }>;
+  field_reports: FieldReportItem[];
+  reviewed_citizen_reports: Array<{
+    id: number;
+    category: string;
+    confirms_fire: boolean;
+    note: string | null;
+    review_status: string;
+    admin_feedback: string | null;
+    created_at: string;
+  }>;
+}
+
+export interface TeamHistoryData {
+  intervention_records: Array<{
+    id: number;
+    intervention_id: number;
+    incident_id: number | null;
+    previous_status: string | null;
+    new_status: string;
+    comment: string | null;
+    created_at: string;
+  }>;
+  reports: FieldReportItem[];
+  administrative_updates: Array<{
+    id: number;
+    action: string;
+    user_email: string;
+    previous_state: Record<string, unknown> | null;
+    new_state: Record<string, unknown> | null;
+    created_at: string;
+  }>;
+}
+
+export interface TeamAnalyticsData {
+  interventions_over_time: Array<{ date: string; count: number }>;
+  reports_over_time: Array<{ date: string; count: number }>;
+  reports_by_review_status: Array<{ status: string; count: number }>;
+  membership_distribution: {
+    total: number;
+    leaders: number;
+    members: number;
+    active: number;
+    inactive: number;
+  };
 }
 
 export interface AuditLogItem {

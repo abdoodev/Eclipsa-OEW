@@ -11,6 +11,7 @@ import {
   XCircle,
 } from "lucide-react";
 import AppShell from "@/components/shared/AppShell";
+import GlassSelect from "@/components/shared/GlassSelect";
 import { useRequireRole } from "@/lib/auth";
 import { oewApi } from "@/lib/api";
 import type {
@@ -176,7 +177,7 @@ export default function AdminInterventionsPage() {
           <button
             type="button"
             onClick={() => void loadAll()}
-            className="flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-white/15 bg-white/90 dark:bg-[#0c142a]/90 backdrop-blur-md px-3 py-2 text-xs text-slate-800 dark:text-slate-100 hover:bg-slate-200/80 dark:hover:bg-white/15"
+            className="flex items-center gap-1.5 rounded-full oew-glass-pill px-3.5 py-2 text-xs font-medium text-slate-800 dark:text-slate-100"
           >
             <RefreshCw className="h-3.5 w-3.5" />
             Refresh
@@ -205,31 +206,29 @@ export default function AdminInterventionsPage() {
             </h2>
             <div>
               <label className="mb-1 block text-xs text-slate-500 dark:text-slate-400">Incident</label>
-              <select
+              <GlassSelect
                 value={incidentId}
-                onChange={(e) => setIncidentId(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-white/5 px-3 py-2 text-xs text-slate-900 dark:text-white"
-              >
-                {incidents.map((inc) => (
-                  <option key={inc.id} value={inc.id}>
-                    {inc.incident_code} — {inc.name} ({inc.severity})
-                  </option>
-                ))}
-              </select>
+                onChange={setIncidentId}
+                aria-label="Incident"
+                className="w-full"
+                options={incidents.map((inc) => ({
+                  value: String(inc.id),
+                  label: `${inc.incident_code} — ${inc.name} (${inc.severity})`,
+                }))}
+              />
             </div>
             <div>
               <label className="mb-1 block text-xs text-slate-500 dark:text-slate-400">Emergency Team</label>
-              <select
+              <GlassSelect
                 value={teamId}
-                onChange={(e) => setTeamId(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-white/5 px-3 py-2 text-xs text-slate-900 dark:text-white"
-              >
-                {teams.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.team_code} — {t.name} ({t.status})
-                  </option>
-                ))}
-              </select>
+                onChange={setTeamId}
+                aria-label="Emergency Team"
+                className="w-full"
+                options={teams.map((t) => ({
+                  value: String(t.id),
+                  label: `${t.team_code} — ${t.name} (${t.status})`,
+                }))}
+              />
             </div>
             <div>
               <label className="mb-1 block text-xs text-slate-500 dark:text-slate-400">Dispatch Instructions</label>
@@ -305,7 +304,7 @@ export default function AdminInterventionsPage() {
             {requests.map((req) => (
               <div
                 key={req.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200/80 dark:border-white/10 bg-slate-50/90 dark:bg-white/5 p-3 text-xs"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl oew-glass-sub p-3 text-xs"
               >
                 <div>
                   <div className="font-semibold text-slate-900 dark:text-white">
@@ -359,7 +358,7 @@ export default function AdminInterventionsPage() {
               {fieldReports.map((rep) => (
                 <div
                   key={rep.id}
-                  className="rounded-lg border border-slate-200/80 dark:border-white/10 bg-slate-50/90 dark:bg-white/5 p-3 text-xs space-y-2"
+                  className="rounded-xl oew-glass-sub p-3 text-xs space-y-2"
                 >
                   <div className="flex items-center justify-between">
                     <span className="font-semibold text-slate-900 dark:text-white">
@@ -408,7 +407,7 @@ export default function AdminInterventionsPage() {
               {citizenReports.map((rep) => (
                 <div
                   key={rep.id}
-                  className="rounded-lg border border-slate-200/80 dark:border-white/10 bg-slate-50/90 dark:bg-white/5 p-3 text-xs space-y-2"
+                  className="rounded-xl oew-glass-sub p-3 text-xs space-y-2"
                 >
                   <div className="flex items-center justify-between">
                     <span className="font-semibold text-slate-900 dark:text-white">

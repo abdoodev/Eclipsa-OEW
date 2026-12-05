@@ -5,12 +5,15 @@ import {
   CheckCircle2,
   Download,
   Flame,
+  PanelLeftClose,
   ShieldAlert,
   ThumbsDown,
   ThumbsUp,
   TrendingUp,
   XCircle,
 } from "lucide-react";
+import FrpEvolutionChart from "@/components/shared/FrpEvolutionChart";
+import IncidentSelectorCards from "@/components/shared/IncidentSelectorCards";
 import type { Incident, IncidentSnapshot, SpreadResponse, Threat } from "@/types/oew";
 
 interface IncidentSidebarProps {
@@ -24,18 +27,8 @@ interface IncidentSidebarProps {
   onUpdateLifecycle: (incidentId: number, lifecycleState: string) => Promise<void>;
   onCitizenReport: (incidentId: number, confirmsFire: boolean) => Promise<void>;
   onExportSituationReport?: (incidentId: number) => Promise<void>;
+  onCollapse?: () => void;
 }
-
-const SEVERITY_BADGE: Record<string, string> = {
-  CRITICAL:
-    "bg-red-500/15 text-red-700 border-red-500/30 dark:text-red-300 dark:border-red-400/40",
-  HIGH:
-    "bg-orange-500/15 text-orange-700 border-orange-500/30 dark:text-orange-300 dark:border-orange-400/40",
-  MEDIUM:
-    "bg-amber-500/15 text-amber-700 border-amber-500/30 dark:text-amber-300 dark:border-amber-400/40",
-  LOW:
-    "bg-slate-500/15 text-slate-700 border-slate-500/30 dark:text-slate-300 dark:border-slate-400/40",
-};
 
 export default function IncidentSidebar({
   incidents,
@@ -48,13 +41,14 @@ export default function IncidentSidebar({
   onUpdateLifecycle,
   onCitizenReport,
   onExportSituationReport,
+  onCollapse,
 }: IncidentSidebarProps) {
   const latestSnap = snapshots.length > 0 ? snapshots[snapshots.length - 1] : null;
   const h1 = spread?.horizons.find((h) => h.horizon_hours === 1);
   const ev = selectedIncident?.evidence_breakdown;
 
   return (
-    <aside className="w-80 oew-glass-card rounded-2xl flex flex-col overflow-hidden pointer-events-auto text-slate-900 dark:text-white">
+    <aside className="w-80 h-full oew-glass-card rounded-2xl flex flex-col overflow-hidden pointer-events-auto text-slate-900 dark:text-white">
       <div className="px-4 py-3 border-b border-slate-200/80 dark:border-white/10 flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Flame className="w-4 h-4 text-orange-500" />
@@ -62,56 +56,32 @@ export default function IncidentSidebar({
             Active Incidents ({incidents.length})
           </h2>
         </div>
+        {onCollapse && (
+          <button
+            type="button"
+            onClick={onCollapse}
+            title="Hide left panel"
+            className="px-2 py-1 rounded-lg text-[11px] font-semibold text-slate-600 hover:bg-slate-200/70 dark:text-slate-200 dark:hover:bg-white/10 flex items-center gap-1"
+          >
+            <PanelLeftClose className="w-3.5 h-3.5" />
+            Hide
+          </button>
+        )}
       </div>
 
-      {/* Incident selector list */}
-      <div className="max-h-44 overflow-y-auto divide-y divide-slate-200/70 dark:divide-white/10">
-        {incidents.length === 0 ? (
-          <div className="p-4 text-xs text-slate-500 dark:text-slate-400">
-            No active wildfire incidents. Ingest dataset or inject synthetic detections.
-          </div>
-        ) : (
-          incidents.map((inc) => {
-            const active = selectedIncident?.id === inc.id;
-            return (
-              <button
-                key={inc.id}
-                onClick={() => onSelectIncident(inc)}
-                className={`w-full text-left px-4 py-2.5 transition-colors ${
-                  active
-                    ? "bg-slate-900/10 border-l-2 border-slate-900 dark:bg-white/10 dark:border-white"
-                    : "hover:bg-slate-100/80 dark:hover:bg-white/5"
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold">{inc.incident_code}</span>
-                  <span
-                    className={`text-[10px] px-1.5 py-0.5 rounded-full border font-semibold ${
-                      SEVERITY_BADGE[inc.severity] || SEVERITY_BADGE.LOW
-                    }`}
-                  >
-                    {inc.severity}
-                  </span>
-                </div>
-                <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                  {inc.name}
-                </div>
-                <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-                  <span>{inc.area_km2.toFixed(2)} km² (est.)</span>
-                  <span>{inc.lifecycle_state || "DETECTED"}</span>
-                  <span className="font-semibold text-slate-700 dark:text-slate-200">
-                    {inc.total_frp_mw.toFixed(0)} MW
-                  </span>
-                </div>
-              </button>
-            );
-          })
-        )}
+      {/* Selectable Incident Cards */}
+      <div className="p-3 border-b border-slate-200/80 dark:border-white/10">
+        <IncidentSelectorCards
+          incidents={incidents}
+          selectedIncident={selectedIncident}
+          onSelectIncident={onSelectIncident}
+          maxHeightClass="max-h-40"
+        />
       </div>
 
       {/* Selected Incident Detail */}
       {selectedIncident && (
-        <div className="flex-1 overflow-y-auto p-4 space-y-3.5 border-t border-slate-200/80 dark:border-white/10">
+        <div className="flex-1 overflow-y-auto oew-no-scrollbar p-4 space-y-3.5 border-t border-slate-200/80 dark:border-white/10">
           <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-bold">{selectedIncident.incident_code}</span>
@@ -249,37 +219,11 @@ export default function IncidentSidebar({
               </div>
             )}
 
-            {/* FRP Trend Sparkline */}
-            {snapshots.length >= 2 && (() => {
-              const vals = snapshots.map((s) => s.total_frp_mw);
-              const maxV = Math.max(...vals, 1);
-              const pts = vals
-                .map((v, idx) => {
-                  const x = (idx / Math.max(1, vals.length - 1)) * 220;
-                  const y = 36 - (v / maxV) * 30;
-                  return `${x.toFixed(1)},${y.toFixed(1)}`;
-                })
-                .join(" ");
-              return (
-                <div className="oew-glass-sub rounded-xl p-2 space-y-1">
-                  <div className="flex justify-between text-[10px] text-slate-500 dark:text-slate-400">
-                    <span>FRP Evolution ({snapshots.length} windows)</span>
-                    <span className="font-semibold px-1.5 py-0.2 rounded bg-slate-900 text-white dark:bg-white dark:text-slate-950">
-                      Peak {maxV.toFixed(0)} MW
-                    </span>
-                  </div>
-                  <svg viewBox="0 0 220 40" className="w-full h-10 overflow-visible">
-                    <polyline
-                      fill="none"
-                      stroke="currentColor"
-                      className="text-slate-900 dark:text-white"
-                      strokeWidth="2"
-                      points={pts}
-                    />
-                  </svg>
-                </div>
-              );
-            })()}
+            {/* Redesigned FRP Evolution Chart */}
+            <FrpEvolutionChart
+              snapshots={snapshots}
+              incidentCode={selectedIncident.incident_code}
+            />
 
             {/* Citizen Verification Reports */}
             <div className="oew-glass-sub rounded-xl p-2.5 flex items-center justify-between gap-2 text-[11px]">

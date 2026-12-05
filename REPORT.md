@@ -106,3 +106,7 @@ Copied only the reusable `frontend/` directory from the locally available `origi
 ### Working integration checkpoint
 
 The integration branch already contained ongoing backend, simulator and dashboard changes when this pass began. Preserved those files before reconciling the current GitHub frontend. The cached main ref was stale. GitHub main at 7c2105f contains the Next.js App Router frontend, including the newer role dashboards, team routes, shared charts, Leaflet map and typed API client. Initial local tests passed 86 with nine database tests skipped. TypeScript passed. The initial lint run found 17 errors. The next checkpoint imports the frontend delta and tests the actual API workflow.
+
+### Frontend source reconciliation
+
+Imported the current main frontend source at `7c2105f1e07a`. Preserved its role-specific views, styling, shared components, map, and API client. Reconciled the shared map, theme shell, playback controls and domain types, and connected the integration dashboard to the root route. The dashboard and the role views share one Next.js application. TypeScript passed after reconciliation. The first database run exposed a migration seed parsing error and differences between the migration and SQLAlchemy metadata. The next checkpoint verifies the schema on disposable PostGIS databases.

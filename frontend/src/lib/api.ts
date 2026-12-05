@@ -14,8 +14,10 @@ import type {
   HeatSource,
   Incident,
   IncidentSnapshot,
+  InterventionHistoryItem,
   InterventionItem,
   InterventionRequestItem,
+  LiveWeatherObservation,
   MissionPlanPreview,
   NotificationItem,
   PublicCitizenReportItem,
@@ -23,8 +25,15 @@ import type {
   PublicMatchedAlertsResponse,
   PublicWarningItem,
   SpreadResponse,
+  TeamAnalyticsData,
+  TeamDashboardData,
   TeamDroneAlertItem,
+  TeamHistoryData,
+  TeamIncidentDetail,
+  TeamIncidentItem,
+  TeamMemberItem,
   TeamMembershipInfo,
+  TeamOverview,
   ThermalDetection,
   Threat,
   TokenResponse,
@@ -179,16 +188,7 @@ export const oewApi = {
       `/public/geocode?q=${encodeURIComponent(q)}`
     ),
   liveWind: (lat: number, lon: number) =>
-    request<{
-      source: string;
-      latitude: number;
-      longitude: number;
-      wind_speed_kmh: number;
-      wind_from_deg: number;
-      downwind_bearing_deg: number;
-      temperature_c: number | null;
-      observed_at: string;
-    }>(`/weather/live?lat=${lat}&lon=${lon}`),
+    request<LiveWeatherObservation>(`/weather/live?lat=${lat}&lon=${lon}`),
   situationReport: (incidentId: number) =>
     request<Record<string, unknown>>(`/admin/incidents/${incidentId}/situation-report`),
   // Admin Only: Simulated UAV & Scenario Lab
@@ -299,6 +299,23 @@ export const oewApi = {
 
   // Interventions & Team Operations
   myTeam: () => request<TeamMembershipInfo | null>("/teams/me"),
+  teamOverview: () => request<TeamOverview>("/team/overview"),
+  updateTeamAvailability: (availability_status: string, note?: string) =>
+    request<{ team_id: number; team_code: string; availability_status: string; updated_at: string }>(
+      "/team/availability",
+      {
+        method: "PATCH",
+        body: JSON.stringify({ availability_status, note }),
+      }
+    ),
+  teamMembers: () => request<TeamMemberItem[]>("/team/members"),
+  teamDashboard: (period: "24h" | "7d" | "30d" | "all" = "all") =>
+    request<TeamDashboardData>(`/team/dashboard?period=${period}`),
+  teamIncidents: () => request<TeamIncidentItem[]>("/team/incidents"),
+  teamIncidentDetail: (incidentId: number) =>
+    request<TeamIncidentDetail>(`/team/incidents/${incidentId}/detail`),
+  teamHistory: () => request<TeamHistoryData>("/team/history"),
+  teamAnalytics: () => request<TeamAnalyticsData>("/team/analytics"),
   interventions: () => request<InterventionItem[]>("/interventions"),
   createIntervention: (incident_id: number, team_id: number, notes?: string) =>
     request<InterventionItem>("/interventions", {
@@ -306,6 +323,8 @@ export const oewApi = {
       body: JSON.stringify({ incident_id, team_id, notes }),
     }),
   myInterventions: () => request<InterventionItem[]>("/interventions/mine"),
+  interventionHistory: (interventionId: number) =>
+    request<InterventionHistoryItem[]>(`/interventions/${interventionId}/history`),
   updateInterventionStatus: (id: number, status: string, comment?: string) =>
     request<InterventionItem>(`/interventions/${id}/status`, {
       method: "PATCH",
@@ -313,19 +332,67 @@ export const oewApi = {
     }),
   submitFieldReport: (
     interventionId: number,
-    payload: { category: string; description: string; notes?: string }
+    payload: {
+      title?: string;
+      category: string;
+      description: string;
+      observed_at?: string;
+      notes?: string;
+      save_as_draft?: boolean;
+    }
   ) =>
     request<FieldReportItem>(`/interventions/${interventionId}/reports`, {
       method: "POST",
       body: JSON.stringify(payload),
     }),
+  createDirectFieldReport: (payload: {
+    incident_id: number;
+    intervention_id?: number | null;
+    title?: string;
+    category: string;
+    description: string;
+    observed_at?: string;
+    notes?: string;
+    save_as_draft?: boolean;
+  }) =>
+    request<FieldReportItem>("/field-reports", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  updateFieldReport: (
+    reportId: number,
+    payload: {
+      title?: string;
+      category?: string;
+      description?: string;
+      notes?: string;
+      submit?: boolean;
+      review_status?: "PENDING" | "UNDER_REVIEW" | "REVIEWED" | "REVISION_REQUESTED";
+      admin_feedback?: string;
+    }
+  ) =>
+    request<FieldReportItem>(`/field-reports/${reportId}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
   myFieldReports: () => request<FieldReportItem[]>("/field-reports/mine"),
+  teamFieldReports: (params?: { review_status?: string; incident_id?: number }) => {
+    const qs = new URLSearchParams();
+    if (params?.review_status) qs.set("review_status", params.review_status);
+    if (params?.incident_id != null) qs.set("incident_id", String(params.incident_id));
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
+    return request<FieldReportItem[]>(`/field-reports/team${suffix}`);
+  },
   requestIntervention: (incident_id: number, message?: string) =>
     request<InterventionRequestItem>("/intervention-requests", {
       method: "POST",
       body: JSON.stringify({ incident_id, message }),
     }),
   interventionRequests: () => request<InterventionRequestItem[]>("/intervention-requests"),
+  cancelInterventionRequest: (id: number) =>
+    request<InterventionRequestItem>(`/intervention-requests/${id}/cancel`, {
+      method: "PATCH",
+    }),
   approveInterventionRequest: (id: number, review_note?: string) =>
     request<InterventionRequestItem>(`/intervention-requests/${id}/approve`, {
       method: "PATCH",
@@ -339,6 +406,8 @@ export const oewApi = {
   notifications: () => request<NotificationItem[]>("/notifications"),
   markNotificationRead: (id: number) =>
     request<NotificationItem>(`/notifications/${id}/read`, { method: "PATCH" }),
+  markAllNotificationsRead: () =>
+    request<{ marked_read: number }>("/notifications/read-all", { method: "PATCH" }),
   teamDroneAlerts: () => request<TeamDroneAlertItem[]>("/team/drone-alerts"),
 
   // Citizen Safe Public API
