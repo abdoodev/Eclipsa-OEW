@@ -110,3 +110,7 @@ The integration branch already contained ongoing backend, simulator and dashboar
 ### Frontend source reconciliation
 
 Imported the current main frontend source at `7c2105f1e07a`. Preserved its role-specific views, styling, shared components, map, and API client. Reconciled the shared map, theme shell, playback controls and domain types, and connected the integration dashboard to the root route. The dashboard and the role views share one Next.js application. TypeScript passed after reconciliation. The first database run exposed a migration seed parsing error and differences between the migration and SQLAlchemy metadata. The next checkpoint verifies the schema on disposable PostGIS databases.
+
+### Soberanes reproduction and coverage correction
+
+Ran the historical estimator against Sentinel-2 on this branch, first with the existing estimator, then after correcting double-counted valid pixels in overlapping tiles. The current estimate is 23,197.6199 ha with 88.6098% valid AOI coverage, IoU 0.385397, precision 0.919284 and recall 0.398895. About 49.09% of the reference lies outside the processing AOI. The new diagnostic SVG and two independent historical replay layers are derived from that run. Full-resolution metrics precede display simplification. The corrected PostGIS migration also passed the existing database-enabled suite (95 tests). Next checkpoint exercises mission creation, playback, adaptive events and browser controls.

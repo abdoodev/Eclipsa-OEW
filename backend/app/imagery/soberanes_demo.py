@@ -71,7 +71,7 @@ def _path(geometry, bounds, width, height, pad, simplify_m=30):
     return " ".join(parts), scale, xy
 
 
-def render_svg(reference, burned, points, output, area_ha, pre, post, iou):
+def render_svg(reference, burned, points, output, area_ha, pre, post, iou, coverage):
     project = Transformer.from_crs("EPSG:4326", "EPSG:5070", always_xy=True).transform
     reference_projected = transform_geometry(reference, project, interleaved=False)
     burned_projected = (
@@ -93,6 +93,19 @@ def render_svg(reference, burned, points, output, area_ha, pre, post, iou):
         if burned_projected
         else ""
     )
+    missed = (
+        reference_projected.difference(burned_projected)
+        if burned_projected
+        else reference_projected
+    )
+    extra = (
+        burned_projected.difference(reference_projected) if burned_projected else None
+    )
+    missed_path = _path(missed, bounds, width, height, pad)[0]
+    extra_path = (
+        _path(extra, bounds, width, height, pad)[0] if extra is not None else ""
+    )
+    coverage_label = f"{coverage:.2%}" if coverage is not None else "unavailable"
     circles = []
     for point in points_projected:
         x, y = xy(point.coords[0])
@@ -113,6 +126,8 @@ def render_svg(reference, burned, points, output, area_ha, pre, post, iou):
 <text x="50" y="32" font-family="Arial,sans-serif" font-size="22" font-weight="bold" fill="#111827">Soberanes Fire: Sentinel-2 burned-area screening</text>
 <path d="{ref_path}" fill="#cbd5e1" fill-opacity="0.22" stroke="#334155" stroke-width="2" stroke-dasharray="8 5" fill-rule="evenodd"/>
 <path d="{burn_path}" fill="#e11d48" fill-opacity="0.55" stroke="#9f1239" stroke-width="0.8" fill-rule="evenodd"/>
+<path d="{missed_path}" fill="#407bb5" fill-opacity=".65" fill-rule="evenodd"/>
+<path d="{extra_path}" fill="#f59e0b" fill-opacity=".9" fill-rule="evenodd"/>
 {"".join(circles)}
 <g font-family="Arial,sans-serif" font-size="14" fill="#111827">
 <rect x="50" y="{height - 105}" width="{width - 100}" height="62" rx="8" fill="white" stroke="#cbd5e1"/>
@@ -120,6 +135,7 @@ def render_svg(reference, burned, points, output, area_ha, pre, post, iou):
 <line x1="475" y1="{height - 77}" x2="510" y2="{height - 77}" stroke="#334155" stroke-width="2" stroke-dasharray="8 5"/><text x="520" y="{height - 72}">CAL FIRE perimeter (evaluation reference only)</text>
 <circle cx="950" cy="{height - 77}" r="4" fill="#111827"/><text x="965" y="{height - 72}">FIRMS points</text>
 <text x="68" y="{height - 53}">Estimate: {x_label} | pre: {pre_label} | post: {post_label} | {overlap_label} | map simplified for display</text>
+<text x="68" y="{height - 24}">Blue: missed reference area | Orange: estimate outside reference | Rose: overlap | Valid pixel coverage: {coverage_label}</text>
 </g></svg>'''
     output.write_text(svg, encoding="utf-8")
 
@@ -229,7 +245,18 @@ def run(root: Path, output_dir: Path):
         union_area = burned_projected.union(reference_projected).area
         estimate_area_equal = burned_projected.area
         reference_area_equal = reference_projected.area
+        # Reconstruct the estimator's fixed 5 km buffer in the local UTM CRS.
+        local = Transformer.from_crs(4326, 32610, always_xy=True).transform
+        equal_area = Transformer.from_crs(32610, 5070, always_xy=True).transform
+        footprint = transform_geometry(
+            transform_geometry(aoi, local, interleaved=False).buffer(5000),
+            equal_area,
+            interleaved=False,
+        )
         evaluation.update(
+            reference_outside_processing_aoi_fraction=round(
+                reference_projected.difference(footprint).area / reference_area_equal, 6
+            ),
             mask_area_ha_epsg_5070=round(estimate_area_equal / 10000, 4),
             intersection_area_ha_epsg_5070=round(intersection_area / 10000, 4),
             intersection_over_union=round(intersection_area / union_area, 6)
@@ -261,6 +288,20 @@ def run(root: Path, output_dir: Path):
         "event_start": SOBERANES_EVENT_START.isoformat(),
         "event_end": SOBERANES_EVENT_END.isoformat(),
         "aoi_geojson": mapping(aoi),
+        "detections": [
+            {
+                "detection_id": m.detection_id,
+                "source": "NASA FIRMS",
+                "geometry": mapping(Point(m.lon, m.lat)),
+                "acq_time": m.time.isoformat(),
+                "frp_mw": m.frp,
+                "satellite": m.satellite,
+                "daynight": m.daynight,
+                "confidence_numeric": m.confidence_numeric,
+                "confidence_label": m.confidence_label,
+            }
+            for m in sorted(members.values(), key=lambda m: (m.time, m.detection_id))
+        ],
         "estimate": estimate.payload(),
         "evaluation": evaluation,
         "export_directory": str(export_dir),
@@ -317,6 +358,7 @@ def run(root: Path, output_dir: Path):
         estimate.pre_scene,
         estimate.post_scene,
         evaluation["intersection_over_union"],
+        estimate.valid_pixel_coverage,
     )
     return report
 

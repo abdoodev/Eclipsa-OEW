@@ -37,3 +37,9 @@ docker compose run --rm --no-deps -v ./backend:/srv/backend:ro api python -m app
 The output directory contains an estimate/evaluation JSON record, a burned-area-only GeoJSON layer, a separate official-perimeter evaluation GeoJSON layer, and an SVG map. The map simplifies polygons for display only; area and evaluation use the unsimplified rasterized output.
 
 The runtime dependencies are Rasterio 1.5.2 (COG window access and polygonization) and pyproj 3.8.0 (projection for the AOI and delivered geometry), plus the existing NumPy and Shapely dependencies. Rasterio's manylinux wheel needs `libexpat1`, included in the API image. The Sentinel-2 collection is public, so there is no credential environment variable to set. Network access to Planetary Computer and its temporary signed assets is required. The cached Soberanes FIRMS, FRAP and GeoMAC review inputs are needed for the historical evaluation; a database run is not used as a perimeter input.
+
+## Integrated historical replay
+
+The current `s2-dnbr-screen-v2` run estimates **23,197.6199 ha**. Valid coverage across the two partially overlapping tiles is **88.6098%**. Version 2 unions the valid-pixel footprints before dividing by the buffered AOI area. Version 1 summed the tile fractions and reported 95.5308%. The burn mask and scene choices are the same. IoU is 0.385397, precision 0.919284 and recall 0.398895. Fully 49.0918% of the reference area lies outside the thermal-derived processing window. Increasing sensitivity within that window alone cannot recover those omissions. These figures describe one historical case.
+
+The dashboard serves the 20 actual FIRMS observations and a simplified display mask from the committed replay. The separate evaluation request delivers the CAL FIRE outline. The SVG shows overlap, excess estimate and missed area. See [the diagnostic map](assets/soberanes-evaluation.svg).

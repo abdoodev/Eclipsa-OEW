@@ -23,7 +23,7 @@ from shapely.ops import unary_union
 
 STAC_SEARCH = "https://planetarycomputer.microsoft.com/api/stac/v1/search"
 SAS_TOKEN = "https://planetarycomputer.microsoft.com/api/sas/v1/token/sentinel-2-l2a"
-METHOD_VERSION = "s2-dnbr-screen-v1"
+METHOD_VERSION = "s2-dnbr-screen-v2"
 COLLECTION = "sentinel-2-l2a"
 MAX_SCENE_CLOUD_PERCENT = 60.0
 MIN_VALID_COVERAGE = 0.30
@@ -428,6 +428,7 @@ def process_pair(
     pair: ScenePair,
     aoi_geojson: dict[str, Any],
     *,
+    valid_regions: list | None = None,
     min_valid_coverage: float = MIN_VALID_COVERAGE,
     d_nbr_threshold: float = DNBR_THRESHOLD,
     min_patch_pixels: int = MIN_PATCH_PIXELS,
@@ -537,6 +538,16 @@ def process_pair(
         d_nbr_threshold=d_nbr_threshold,
         min_patch_pixels=min_patch_pixels,
     )
+    if valid_regions is not None and screened.valid.any():
+        regions = [
+            shape(g)
+            for g, _ in shapes(
+                screened.valid.astype(np.uint8), mask=screened.valid, transform=affine
+            )
+        ]
+        valid_regions.append(
+            transform_geometry(unary_union(regions), unproject, interleaved=False)
+        )
     cleaned, coverage = screened.mask, screened.valid_pixel_coverage
     flags = []
     if coverage < 0.8:
@@ -675,6 +686,7 @@ def _select_tile_pairs(
 
 def _combine_tile_estimates(
     estimates: list[Estimate],
+    valid_regions: list,
     aoi_geojson: dict[str, Any],
     min_valid_coverage: float,
     d_nbr_threshold: float,
@@ -684,7 +696,14 @@ def _combine_tile_estimates(
 
     from_crs = Transformer.from_crs("EPSG:4326", "EPSG:5070", always_xy=True).transform
     to_crs = Transformer.from_crs("EPSG:5070", "EPSG:4326", always_xy=True).transform
-    coverage = min(1.0, sum(item.valid_pixel_coverage or 0.0 for item in estimates))
+    aoi = transform_geometry(shape(aoi_geojson), from_crs, interleaved=False)
+    valid = unary_union(
+        [
+            transform_geometry(region, from_crs, interleaved=False)
+            for region in valid_regions
+        ]
+    )
+    coverage = valid.intersection(aoi).area / aoi.area
     contributing = [
         item for item in estimates if (item.valid_pixel_coverage or 0.0) > 0
     ]
@@ -928,11 +947,13 @@ def estimate_burned_area(
             d_nbr_threshold=d_nbr_threshold,
             min_patch_pixels=min_patch_pixels,
         )
+    valid_regions = []
     tile_estimates = [
         process_pair(
             provider,
             pair,
             processing_aoi,
+            valid_regions=valid_regions,
             min_valid_coverage=0.0,
             d_nbr_threshold=d_nbr_threshold,
             min_patch_pixels=min_patch_pixels,
@@ -941,6 +962,7 @@ def estimate_burned_area(
     ]
     return _combine_tile_estimates(
         tile_estimates,
+        valid_regions,
         processing_aoi,
         min_valid_coverage,
         d_nbr_threshold,
