@@ -73,9 +73,11 @@ const ROLE_BADGE: Record<string, string> = {
 export default function AppShell({
   children,
   fullBleed = false,
+  operatorMode = false,
 }: {
   children: React.ReactNode;
   fullBleed?: boolean;
+  operatorMode?: boolean;
 }) {
   const { user, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
@@ -118,6 +120,40 @@ export default function AppShell({
       // ignore
     }
   };
+
+  if (operatorMode) {
+    return (
+      <div className="relative h-screen w-screen overflow-hidden oew-canvas-bg text-[var(--oew-ink)]">
+        <header className="pointer-events-none absolute left-3 right-3 top-3 z-30 flex items-start justify-between gap-3">
+          <div className="pointer-events-auto flex items-center gap-2.5 rounded-2xl oew-glass-card px-3 py-2">
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-slate-900 text-white dark:bg-white dark:text-slate-950">
+              <Satellite className="h-4 w-4" />
+            </div>
+            <div>
+              <div className="text-xs font-bold tracking-wide">ECLIPSA · OEW</div>
+              <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                Wildfire intelligence · simulated UAV
+              </div>
+            </div>
+          </div>
+          <div className="pointer-events-auto flex items-center gap-2 rounded-2xl oew-glass-card px-2 py-1.5 text-[10px] font-semibold">
+            <span className="rounded-full bg-amber-500/15 px-2 py-1 text-amber-800 dark:text-amber-200">
+              Simulation only
+            </span>
+            <button
+              type="button"
+              onClick={toggleTheme}
+              title={theme === "light" ? "Switch to dark map" : "Switch to light map"}
+              className="rounded-xl p-2 text-slate-700 hover:bg-slate-200 dark:text-white dark:hover:bg-white/10"
+            >
+              {theme === "light" ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+            </button>
+          </div>
+        </header>
+        <main className="h-full w-full">{children}</main>
+      </div>
+    );
+  }
 
   if (fullBleed) {
     return (

@@ -28,3 +28,7 @@ The local `main` and `origin/main` refs both point to `4b70fa5`; their tracked t
 ## Safety and data rules
 
 Preserve the active wildfire branch as the integration base. Do not merge `main` over it, reset it, or transplant the other branch's backend. Thermal detections, candidate observation extent, modeled spread, Sentinel-2 estimate, and independent reference perimeter remain distinct. UAV behavior is simulation-only; no telemetry, synthetic detection, estimate, verification, or cause label may be presented as real evidence. Unknown measurements remain null with a reason.
+
+## Current GitHub source
+
+GitHub main at `7c2105f` contains a newer revision than the original local audit. Its frontend adds field reports, the team incident detail, charts, shared controls and role-specific map views. Keep those views and reconcile the shared map, shell, playback and types with the existing integration work. The operational dashboard uses the wildfire backend. The original administrative and account pages depend on the role-based service from main.

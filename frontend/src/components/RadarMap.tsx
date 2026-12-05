@@ -41,6 +41,15 @@ export interface LayerVisibility {
   geofences: boolean;
   depots: boolean;
   uav: boolean;
+  burnedArea?: boolean;
+  evaluation?: boolean;
+}
+
+export interface EvaluationOverlay {
+  id: string;
+  title: string;
+  source: string;
+  geometry: { type: string; coordinates: unknown };
 }
 
 interface RadarMapProps {
@@ -64,6 +73,7 @@ interface RadarMapProps {
   hideUav?: boolean;
   publicMode?: boolean;
   publicZones?: PublicDangerZone[];
+  evaluationOverlays?: EvaluationOverlay[];
   deviceCircle?: { lat: number; lon: number; radius_km: number } | null;
   searchCircle?: { label: string; lat: number; lon: number; radius_km: number } | null;
   liveWind?: {
@@ -150,6 +160,7 @@ export default function RadarMap({
   hideUav = false,
   publicMode = false,
   publicZones = [],
+  evaluationOverlays = [],
   deviceCircle = null,
   searchCircle = null,
   liveWind = null,
@@ -451,7 +462,65 @@ export default function RadarMap({
           </GeoJSON>
         ))}
 
-      {/* Incident estimated operational footprints (dashed amber/red) */}
+      {/* Reference geometry is opt-in and labeled evaluation-only. */}
+      {!publicMode &&
+        layers.evaluation &&
+        evaluationOverlays.map((overlay) => (
+          <GeoJSON
+            key={`evaluation-${overlay.id}`}
+            data={overlay.geometry as unknown as GeoJSON.GeoJsonObject}
+            style={{
+              color: "#f8fafc",
+              weight: 2.5,
+              dashArray: "8 5",
+              fillColor: "#94a3b8",
+              fillOpacity: 0.06,
+            }}
+          >
+            <Tooltip sticky>
+              <div className="text-xs">
+                <div className="font-bold">Evaluation reference only</div>
+                <div>{overlay.title}</div>
+                <div>{overlay.source}</div>
+              </div>
+            </Tooltip>
+          </GeoJSON>
+        ))}
+
+      {/* Satellite-derived dNBR mask, displayed as a separate estimate layer. */}
+      {!publicMode &&
+        layers.burnedArea &&
+        incidents.map((incident) => {
+          const estimate = incident.burned_area;
+          if (!estimate?.burned_area_geojson) return null;
+          return (
+            <GeoJSON
+              key={`burn-${incident.id}-${estimate.estimate_version ?? "pending"}`}
+              data={estimate.burned_area_geojson as unknown as GeoJSON.GeoJsonObject}
+              style={{
+                color: "#e11d48",
+                weight: 2,
+                fillColor: "#fb7185",
+                fillOpacity: 0.34,
+              }}
+              eventHandlers={{ click: () => onSelectIncident(incident) }}
+            >
+              <Tooltip sticky>
+                <div className="text-xs">
+                  <div className="font-bold">Satellite-derived burned-area estimate</div>
+                  <div>Not an official perimeter</div>
+                  <div>
+                    {estimate.burned_area_ha?.toLocaleString(undefined, {
+                      maximumFractionDigits: 1,
+                    })} ha · {estimate.method_version ?? "method unavailable"}
+                  </div>
+                </div>
+              </Tooltip>
+            </GeoJSON>
+          );
+        })}
+
+      {/* Candidate thermal observation extent (dashed amber, not a burn boundary). */}
       {!publicMode &&
         layers.incidents &&
         incidents.map((inc) => {
@@ -479,12 +548,9 @@ export default function RadarMap({
                     {inc.incident_code} — {inc.severity}
                   </div>
                   <div className="text-amber-700 font-semibold">
-                    ESTIMATED OPERATIONAL FOOTPRINT
+                    ACTIVE-FIRE OBSERVATION EXTENT
                   </div>
-                  <div>
-                    Area: {(playbackSnapshot?.area_km2 ?? inc.area_km2).toFixed(2)} km² • FRP:{" "}
-                    {inc.total_frp_mw.toFixed(1)} MW
-                  </div>
+                  <div>{inc.detection_count} thermal observations</div>
                 </div>
               </Tooltip>
             </GeoJSON>
@@ -536,16 +602,9 @@ export default function RadarMap({
             <Popup>
               <div className="text-xs text-gray-900 space-y-0.5">
                 <div className="font-bold text-purple-700">
-                  Stationary Heat Source ({hs.source_key})
+                  {hs.name ?? "Industrial heat source"} ({hs.source_key})
                 </div>
-                <div>Detections: {hs.detection_count}</div>
-                <div>
-                  Days: {hs.distinct_days} • Passes: {hs.distinct_passes}
-                </div>
-                <div>
-                  Mean FRP: {hs.mean_frp_mw?.toFixed(1) ?? "N/A"} MW (CV:{" "}
-                  {hs.frp_cv?.toFixed(3) ?? "N/A"})
-                </div>
+                <div>{hs.source_type ?? "Reference source"}{hs.country ? ` (${hs.country})` : ""}</div>
               </div>
             </Popup>
           </Marker>

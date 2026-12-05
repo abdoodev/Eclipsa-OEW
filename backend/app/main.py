@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.api import catalog, clusters, incidents, live, operations
+from app.api import catalog, clusters, incidents, live, operations, recon
 from app.core.config import settings
 
 cfg = settings()
@@ -17,8 +17,8 @@ app = FastAPI(title="Orbital Earth-Watch", version="1.0.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=cfg.cors_origins,
-    allow_methods=["GET"],
-    allow_headers=["Accept"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+    allow_headers=["Accept", "Content-Type", "Last-Event-ID"],
 )
 app.include_router(operations.router, prefix="/api/v1", tags=["Operations"])
 app.include_router(catalog.router, prefix="/api/v1", tags=["Catalog"])
@@ -27,6 +27,9 @@ app.include_router(
     clusters.router, prefix="/api/v1", tags=["Candidate thermal clusters"]
 )
 app.include_router(incidents.router, prefix="/api/v1", tags=["Incidents"])
+app.include_router(
+    recon.router, prefix="/api/v1", tags=["Spread and simulated reconnaissance"]
+)
 
 
 @app.exception_handler(SQLAlchemyError)

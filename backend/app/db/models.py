@@ -10,6 +10,7 @@ from sqlalchemy import (
     Index,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, relationship
@@ -259,3 +260,140 @@ class ClusterAssignment(Base):
     cluster_id: Mapped[UUID | None]
     role: Mapped[str]
     reason: Mapped[str | None]
+
+
+class ReconDepot(Base):
+    """Operational recon depot; demo rows are explicitly synthetic."""
+
+    __tablename__ = "recon_depots"
+    __table_args__ = (
+        CheckConstraint("max_sustained_wind_kmh >= 0"),
+        CheckConstraint("max_gust_kmh >= 0"),
+        CheckConstraint("version > 0"),
+        CheckConstraint("ST_IsValid(geom)"),
+    )
+    depot_id: Mapped[str] = col(primary_key=True)
+    name: Mapped[str]
+    geom = col(Geometry("POINT", srid=4326), nullable=False)
+    max_sustained_wind_kmh: Mapped[float] = col(default=35)
+    max_gust_kmh: Mapped[float] = col(default=45)
+    active: Mapped[bool] = col(default=True)
+    synthetic: Mapped[bool] = col(default=False)
+    version: Mapped[int] = col(default=1)
+    created_at: Mapped[datetime] = col(server_default=func.now())
+    updated_at: Mapped[datetime] = col(server_default=func.now(), onupdate=func.now())
+
+
+class ReconProfile(Base):
+    __tablename__ = "recon_profiles"
+    __table_args__ = (CheckConstraint("version > 0"),)
+    profile_id: Mapped[str] = col(primary_key=True)
+    version: Mapped[int] = col(default=1)
+    config: Mapped[dict]
+    updated_at: Mapped[datetime] = col(server_default=func.now(), onupdate=func.now())
+
+
+class ReconAssessment(Base):
+    __tablename__ = "recon_assessments"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["run_id", "cluster_id"],
+            ["candidate_clusters.run_id", "candidate_clusters.cluster_id"],
+        ),
+        Index("ix_recon_assessment_incident", "run_id", "cluster_id", "created_at"),
+        CheckConstraint("decision IN ('GO','GO_REDUCED','HOLD','NO_GO')"),
+        CheckConstraint("priority_score BETWEEN 0 AND 1"),
+    )
+    assessment_id: Mapped[UUID] = col(primary_key=True, default=uuid4)
+    run_id: Mapped[UUID]
+    cluster_id: Mapped[UUID]
+    decision: Mapped[str]
+    reasons: Mapped[list]
+    priority_score: Mapped[float]
+    mission_type: Mapped[str | None]
+    input_snapshot: Mapped[dict]
+    created_at: Mapped[datetime] = col(server_default=func.now())
+
+
+class ReconMission(Base):
+    __tablename__ = "recon_missions"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["run_id", "cluster_id"],
+            ["candidate_clusters.run_id", "candidate_clusters.cluster_id"],
+        ),
+        Index(
+            "uq_recon_one_active_mission_per_incident",
+            "run_id",
+            "cluster_id",
+            unique=True,
+            postgresql_where=(
+                # Keep terminal missions as history; only one live simulation.
+                text("state IN ('PLANNED','ENROUTE','SWEEPING','RETURNING','HOLDING')")
+            ),
+        ),
+        CheckConstraint("simulated = true"),
+        CheckConstraint(
+            "state IN ('PLANNED','ENROUTE','SWEEPING','RETURNING','LANDED','HOLDING','GROUNDED','ABORTED','EMERGENCY_LANDING')"
+        ),
+        CheckConstraint("mission_type IN ('VERIFY','FRONT_TRACKING')"),
+        CheckConstraint("coverage_pct BETWEEN 0 AND 100"),
+        CheckConstraint("current_waypoint >= 0"),
+        CheckConstraint("leg_progress_seconds >= 0"),
+        CheckConstraint("speed_multiplier BETWEEN 0.25 AND 20"),
+        Index("ix_recon_mission_state", "state", "created_at"),
+    )
+    mission_id: Mapped[UUID] = col(primary_key=True, default=uuid4)
+    run_id: Mapped[UUID]
+    cluster_id: Mapped[UUID]
+    depot_id: Mapped[str] = col(ForeignKey("recon_depots.depot_id"))
+    state: Mapped[str] = col(default="PLANNED")
+    mission_type: Mapped[str]
+    route: Mapped[dict]
+    route_legs: Mapped[list]
+    coverage_pct: Mapped[float]
+    energy_plan: Mapped[dict]
+    simulated: Mapped[bool] = col(default=True)
+    synthetic_input: Mapped[bool] = col(default=False)
+    simulation_time: Mapped[datetime | None]
+    current_waypoint: Mapped[int] = col(default=0)
+    leg_progress_seconds: Mapped[float] = col(default=0)
+    paused: Mapped[bool] = col(default=False)
+    speed_multiplier: Mapped[float] = col(default=1)
+    created_at: Mapped[datetime] = col(server_default=func.now())
+    started_at: Mapped[datetime | None]
+    completed_at: Mapped[datetime | None]
+
+
+class ReconEvent(Base):
+    __tablename__ = "recon_events"
+    __table_args__ = (CheckConstraint("simulated = true"),)
+    event_id: Mapped[int] = col(primary_key=True, autoincrement=True)
+    mission_id: Mapped[UUID] = col(ForeignKey("recon_missions.mission_id"), index=True)
+    event_type: Mapped[str]
+    payload: Mapped[dict]
+    simulation_time: Mapped[datetime]
+    simulated: Mapped[bool] = col(default=True)
+
+
+class ReconTelemetry(Base):
+    __tablename__ = "recon_telemetry"
+    __table_args__ = (
+        CheckConstraint("altitude_m >= 0"),
+        CheckConstraint("airspeed_kmh >= 0"),
+        CheckConstraint("ground_speed_kmh >= 0"),
+        CheckConstraint("battery_wh >= 0"),
+        CheckConstraint("simulated = true"),
+        CheckConstraint("ST_IsValid(geom)"),
+    )
+    telemetry_id: Mapped[int] = col(primary_key=True, autoincrement=True)
+    mission_id: Mapped[UUID] = col(ForeignKey("recon_missions.mission_id"), index=True)
+    simulation_time: Mapped[datetime]
+    geom = col(Geometry("POINT", srid=4326), nullable=False)
+    altitude_m: Mapped[float]
+    airspeed_kmh: Mapped[float]
+    ground_speed_kmh: Mapped[float]
+    heading_deg: Mapped[float]
+    battery_wh: Mapped[float]
+    state: Mapped[str]
+    simulated: Mapped[bool] = col(default=True)

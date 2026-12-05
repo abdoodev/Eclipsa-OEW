@@ -16,11 +16,11 @@ export interface ThermalDetection {
   confidence_pct: number | null;
   satellite: string | null;
   daynight: string | null;
-  is_partial: boolean;
-  classification: string | null;
-  classification_score: number | null;
-  classification_reasons: string[] | null;
-  incident_id: number | null;
+  is_partial?: boolean;
+  classification?: string | null;
+  classification_score?: number | null;
+  classification_reasons?: string[] | null;
+  incident_id?: number | null;
 }
 
 export interface HeatSource {
@@ -28,14 +28,17 @@ export interface HeatSource {
   source_key: string;
   centroid_lat: number;
   centroid_lon: number;
-  detection_count: number;
-  distinct_days: number;
-  distinct_passes: number;
-  mean_frp_mw: number | null;
-  frp_cv: number | null;
-  first_seen: string;
-  last_seen: string;
-  reasons: string[];
+  name?: string;
+  source_type?: string;
+  country?: string;
+  detection_count?: number;
+  distinct_days?: number;
+  distinct_passes?: number;
+  mean_frp_mw?: number | null;
+  frp_cv?: number | null;
+  first_seen?: string;
+  last_seen?: string;
+  reasons?: string[];
   geometry: GeoJsonGeometry;
 }
 
@@ -74,6 +77,33 @@ export interface Incident {
   citizen_yes_count: number;
   citizen_no_count: number;
   geometry: GeoJsonGeometry;
+  candidate_boundary_role?: string;
+  run_id?: string | null;
+  cluster_id?: string | null;
+  fire_evidence?: {
+    evidence: {
+      evidence_score: number;
+      score_kind: string;
+      tier: string;
+      confidence_reasons: string[];
+      missing_evidence: string[];
+    };
+    cause: { status: string; label: string | null; reasons: string[] };
+  };
+  burned_area?: {
+    estimate_version: number | null;
+    burned_area_ha: number | null;
+    burned_area_geojson: GeoJsonGeometry | null;
+    reason: string | null;
+    pre_scene: Record<string, unknown> | null;
+    post_scene: Record<string, unknown> | null;
+    resolution_m: number | null;
+    method_version: string | null;
+    valid_pixel_coverage: number | null;
+    quality_flags: string[];
+    provenance: Record<string, unknown> | null;
+    last_updated: string | null;
+  };
 }
 
 export interface IncidentSnapshot {
@@ -152,7 +182,7 @@ export interface Geofence {
   name: string;
   category: string;
   priority: string;
-  priority_rank: number;
+  priority_rank?: number;
   geometry: GeoJsonGeometry;
 }
 
