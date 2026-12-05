@@ -46,7 +46,6 @@ export default function GlassSelect({
   id,
 }: GlassSelectProps) {
   const [open, setOpen] = useState(false);
-  const [mounted, setMounted] = useState(false);
   const [coords, setCoords] = useState<MenuCoords | null>(null);
   const [activeIdx, setActiveIdx] = useState<number>(-1);
 
@@ -54,9 +53,7 @@ export default function GlassSelect({
   const menuRef = useRef<HTMLDivElement | null>(null);
   const listboxId = useId();
 
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+
 
   const strValue = String(value ?? "");
   const selectedIndex = useMemo(
@@ -97,8 +94,7 @@ export default function GlassSelect({
 
   useEffect(() => {
     if (!open) return;
-    updateCoords();
-    setActiveIdx(selectedIndex >= 0 ? selectedIndex : 0);
+
 
     const onDocMouseDown = (e: MouseEvent) => {
       const target = e.target as Node;
@@ -169,7 +165,7 @@ export default function GlassSelect({
         aria-controls={open ? listboxId : undefined}
         title={title}
         onClick={() => {
-          if (!disabled) setOpen((v) => !v);
+          if (!disabled) { updateCoords(); setActiveIdx(Math.max(0, selectedIndex)); setOpen(!open); }
         }}
         className={`inline-flex items-center justify-between gap-2 text-left transition focus:outline-none focus:ring-2 focus:ring-slate-400/50 dark:focus:ring-white/25 disabled:cursor-not-allowed disabled:opacity-50 ${variantClasses} ${className}`}
       >
@@ -181,7 +177,7 @@ export default function GlassSelect({
         />
       </button>
 
-      {mounted &&
+      {typeof document !== "undefined" &&
         open &&
         coords &&
         createPortal(

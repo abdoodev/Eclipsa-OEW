@@ -14,10 +14,10 @@ export default function AdminLogsPage() {
   const [error, setError] = useState<string | null>(null);
 
   const loadLogs = async (filterVal = actionFilter) => {
-    setError(null);
     try {
       const data = await oewApi.adminAuditLogs(filterVal || undefined);
       setLogs(data);
+      setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load audit logs.");
     }
@@ -25,7 +25,8 @@ export default function AdminLogsPage() {
 
   useEffect(() => {
     if (authorized) {
-      void loadLogs("");
+      const frame = requestAnimationFrame(() => void loadLogs(""));
+      return () => cancelAnimationFrame(frame);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authorized]);

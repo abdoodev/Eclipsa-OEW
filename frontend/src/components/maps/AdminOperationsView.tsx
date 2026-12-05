@@ -142,7 +142,6 @@ export default function AdminOperationsView() {
   }, []);
 
   const refreshAll = useCallback(async () => {
-    setErrorMsg(null);
     try {
       const [h, detRes, hs, incs, evRes, gfs, deps, alr, stats, msns, tms, sum] =
         await Promise.all([
@@ -202,6 +201,7 @@ export default function AdminOperationsView() {
       if (nextInc && (currentSelectedId === null || currentSelectedId === nextInc.id)) {
         await loadIncidentDetails(nextInc);
       }
+      setErrorMsg(null);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Failed to load OEW radar data");
     } finally {
@@ -210,7 +210,8 @@ export default function AdminOperationsView() {
   }, [loadIncidentDetails]);
 
   useEffect(() => {
-    void refreshAll();
+    const frame = requestAnimationFrame(() => void refreshAll());
+      return () => cancelAnimationFrame(frame);
   }, [refreshAll]);
 
   useRealtimeStream(true, (evt) => {
@@ -223,8 +224,10 @@ export default function AdminOperationsView() {
     }
   });
 
+  const missionId = activeMission?.id;
+  const missionStatus = activeMission?.status;
   useEffect(() => {
-    if (!activeMission || !["ACTIVE", "RETURNING"].includes(activeMission.status)) {
+    if (missionId == null || !["ACTIVE", "RETURNING"].includes(missionStatus ?? "")) {
       return;
     }
     const token = getStoredToken();
@@ -266,7 +269,7 @@ export default function AdminOperationsView() {
       if (wsClosed || fallbackTimer) return;
       fallbackTimer = setInterval(() => {
         void oewApi
-          .tickMission(activeMission.id, 120)
+          .tickMission(missionId, 120)
           .then((updated) => {
             setActiveMission(updated);
             setAllMissions((prev) =>
@@ -277,7 +280,7 @@ export default function AdminOperationsView() {
       }, 2500);
     };
 
-    const ws = new WebSocket(`${WS_BASE}/uav/missions/${activeMission.id}/ws${qs}`);
+    const ws = new WebSocket(`${WS_BASE}/uav/missions/${missionId}/ws${qs}`);
     ws.onmessage = (event) => {
       try {
         const msg = JSON.parse(event.data) as Record<string, unknown>;
@@ -289,7 +292,7 @@ export default function AdminOperationsView() {
     };
     ws.onerror = () => startHttpFallback();
     ws.onclose = (ev) => {
-      if (!wsClosed && ev.code !== 1000 && ["ACTIVE", "RETURNING"].includes(activeMission.status)) {
+      if (!wsClosed && ev.code !== 1000 && ["ACTIVE", "RETURNING"].includes(missionStatus ?? "")) {
         startHttpFallback();
       }
     };
@@ -298,7 +301,7 @@ export default function AdminOperationsView() {
       if (fallbackTimer) clearInterval(fallbackTimer);
       ws.close();
     };
-  }, [activeMission?.id, activeMission?.status]);
+  }, [missionId, missionStatus]);
 
   const { minTs, maxTs } = useMemo(() => {
     if (detections.length === 0) return { minTs: null, maxTs: null };

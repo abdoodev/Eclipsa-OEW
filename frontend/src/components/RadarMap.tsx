@@ -332,18 +332,12 @@ export default function RadarMap({
       return [[activeMission.current_lat, activeMission.current_lon], ...rest];
     }
     return plannedWaypoints.map((w) => [w.lat, w.lon]);
-  }, [
-    activeMission?.waypoints,
-    activeMission?.current_waypoint_idx,
-    activeMission?.current_lat,
-    activeMission?.current_lon,
-    plannedWaypoints,
-  ]);
+  }, [activeMission, plannedWaypoints]);
 
   const trailLatLngs = useMemo<[number, number][]>(() => {
     if (!activeMission?.trail) return [];
     return activeMission.trail.map((pt) => [pt[0], pt[1]]);
-  }, [activeMission?.trail]);
+  }, [activeMission]);
 
   const windVectorLatLngs = useMemo<[number, number][]>(() => {
     if (!liveWind) return [];

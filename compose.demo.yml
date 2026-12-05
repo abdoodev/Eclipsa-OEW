@@ -1,0 +1,25 @@
+# Start with docker compose -p oew-recon-demo -f docker-compose.yml -f compose.demo.yml up -d --build
+services:
+  db:
+    environment:
+      POSTGRES_DB: oew_recon_demo
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U earthwatch -d oew_recon_demo"]
+    volumes: !override
+      - recon_demo_data:/var/lib/postgresql/data
+  api:
+    environment:
+      POSTGRES_DB: oew_recon_demo
+      RECON_DEMO_ENABLED: "true"
+      CORS_ORIGINS: '["http://localhost:3000","http://127.0.0.1:3000","http://localhost:${OEW_DEMO_FRONTEND_PORT:-3100}","http://127.0.0.1:${OEW_DEMO_FRONTEND_PORT:-3100}"]'
+      REPORT_DIR: /tmp/oew-demo-reports
+    volumes: !reset []
+    ports: !override ["127.0.0.1:${OEW_DEMO_API_PORT:-8100}:8000"]
+    command: ["sh","-ec","alembic upgrade head && python -m app.recon.scenario && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --no-access-log"]
+  frontend:
+    build:
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:${OEW_DEMO_API_PORT:-8100}/api/v1
+    ports: !override ["127.0.0.1:${OEW_DEMO_FRONTEND_PORT:-3100}:3000"]
+volumes:
+  recon_demo_data:

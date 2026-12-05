@@ -41,6 +41,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     const saved =
       typeof window !== "undefined" ? localStorage.getItem(THEME_KEY) : null;
     const initial: OewTheme = saved === "dark" ? "dark" : "light";
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Synchronize the server-rendered theme with browser storage on hydration.
     setThemeState(initial);
     applyThemeClass(initial);
   }, []);

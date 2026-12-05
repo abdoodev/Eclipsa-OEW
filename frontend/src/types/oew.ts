@@ -55,6 +55,9 @@ export interface EvidenceBreakdown {
 }
 
 export interface Incident {
+  source?: string;
+  reference_status?: string;
+  classification_status?: string;
   id: number;
   incident_code: string;
   name: string;

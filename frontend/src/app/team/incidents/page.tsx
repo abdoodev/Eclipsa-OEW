@@ -19,10 +19,9 @@ export default function TeamMyIncidentsPage() {
   const [error, setError] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
-    setLoading(true);
-    setError(null);
     try {
       setItems(await oewApi.teamIncidents());
+      setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load team incidents.");
     } finally {
@@ -32,7 +31,8 @@ export default function TeamMyIncidentsPage() {
 
   useEffect(() => {
     if (authorized) {
-      void loadData();
+      const frame = requestAnimationFrame(() => void loadData());
+      return () => cancelAnimationFrame(frame);
     }
   }, [authorized, loadData]);
 
@@ -84,7 +84,7 @@ export default function TeamMyIncidentsPage() {
           </div>
           <button
             type="button"
-            onClick={() => void loadData()}
+            onClick={() => { setLoading(true); void loadData(); }}
             className="flex items-center gap-1.5 rounded-full oew-glass-pill px-3.5 py-2 text-xs font-medium text-slate-800 dark:text-slate-100"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />

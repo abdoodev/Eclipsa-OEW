@@ -33,7 +33,7 @@ export function useRealtimeStream(
   onEvent: (evt: RealtimeEvent) => void
 ): void {
   const cbRef = useRef(onEvent);
-  cbRef.current = onEvent;
+  useEffect(() => { cbRef.current = onEvent; }, [onEvent]);
 
   useEffect(() => {
     if (!enabled) return;

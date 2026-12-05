@@ -104,6 +104,7 @@ export default function CitizenAlertsPage() {
 
   useEffect(() => {
     if (typeof window !== "undefined" && "Notification" in window) {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Read device permission as the client attaches its notification listener.
       setPushStatus(Notification.permission);
     }
     if (authorized) {

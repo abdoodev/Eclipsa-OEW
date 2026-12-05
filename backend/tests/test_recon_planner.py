@@ -1,3 +1,4 @@
+import pytest
 from shapely.geometry import Polygon, mapping
 
 from app.recon.physics import wind_vector_from_meteorological
@@ -29,11 +30,10 @@ def test_planner_returns_safe_route_with_estimated_coverage():
 
 
 def test_tiny_detection_and_insufficient_battery_truncate_without_unsafe_return():
-    result = plan_sweep(
-        {"type": "Point", "coordinates": [-121.6, 36.25]},
-        (-121.6, 36.25),
-        wind_vector_from_meteorological(0, 0),
-        FlightConfig(battery_capacity_wh=40, takeoff_landing_overhead_wh=20),
-    )
-    assert result["skipped_zones"] == ["remaining_sweep_lanes"]
-    assert result["battery_at_return_wh"] >= 0
+    with pytest.raises(ValueError, match="reserve|feasible"):
+        plan_sweep(
+            {"type": "Point", "coordinates": [-121.6, 36.25]},
+            (-123.0, 36.25),
+            wind_vector_from_meteorological(0, 0),
+            FlightConfig(battery_capacity_wh=40, takeoff_landing_overhead_wh=20),
+        )

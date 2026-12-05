@@ -11,6 +11,9 @@ interface Props {
 }
 
 function sceneDate(scene: Record<string, unknown> | null | undefined): string {
+  if (Array.isArray(scene?.items)) {
+    return [...new Set(scene.items.map((item) => sceneDate(item)))].join(", ");
+  }
   const value = scene?.acquired_at;
   if (typeof value !== "string") return "Unavailable";
   const date = new Date(value);
@@ -72,6 +75,7 @@ export default function IntegratedIncidentPanel({
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto border-t border-slate-200/80 p-4 dark:border-white/10">
           <div className="space-y-1">
             <div className="text-xs font-bold">{selectedIncident.name}</div>
+            <div className="text-[11px]">{selectedIncident.source} · {selectedIncident.reference_status?.replaceAll("_", " ")} · classifier {selectedIncident.classification_status?.replaceAll("_", " ")}</div>
             <div className="text-[10px] leading-4 text-slate-500 dark:text-slate-400">
               {new Date(selectedIncident.first_seen).toLocaleString()} –{" "}
               {new Date(selectedIncident.last_seen).toLocaleString()}

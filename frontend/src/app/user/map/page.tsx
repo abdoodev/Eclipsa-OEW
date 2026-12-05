@@ -62,7 +62,6 @@ export default function CitizenPublicMapPage() {
   const [error, setError] = useState<string | null>(null);
 
   const loadAll = async () => {
-    setError(null);
     const devCookie = getDeviceLocationCookie();
     const seaCookie = getSearchAreaCookie();
     try {
@@ -84,6 +83,7 @@ export default function CitizenPublicMapPage() {
       setZones(zs);
       setMyReports(reps);
       setMatchedAlerts(matched);
+      setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load public safety feed.");
     }
@@ -91,7 +91,8 @@ export default function CitizenPublicMapPage() {
 
   useEffect(() => {
     if (authorized) {
-      void loadAll();
+      const frame = requestAnimationFrame(() => void loadAll());
+      return () => cancelAnimationFrame(frame);
     }
   }, [authorized]);
 

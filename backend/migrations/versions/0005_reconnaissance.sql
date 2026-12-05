@@ -1,6 +1,6 @@
 CREATE TABLE recon_depots (
-  depot_id text PRIMARY KEY,
-  name text NOT NULL,
+  depot_id varchar PRIMARY KEY,
+  name varchar NOT NULL,
   geom geometry(POINT, 4326) NOT NULL,
   max_sustained_wind_kmh double precision NOT NULL DEFAULT 35 CHECK (max_sustained_wind_kmh >= 0),
   max_gust_kmh double precision NOT NULL DEFAULT 45 CHECK (max_gust_kmh >= 0),
@@ -23,7 +23,7 @@ SELECT 'demo-soberanes-synthetic', 'Synthetic demo depot (Soberanes scenario)',
 WHERE NOT EXISTS (SELECT 1 FROM recon_depots WHERE active);
 
 CREATE TABLE recon_profiles (
-  profile_id text PRIMARY KEY,
+  profile_id varchar PRIMARY KEY,
   version integer NOT NULL CHECK (version > 0),
   config jsonb NOT NULL,
   updated_at timestamptz NOT NULL DEFAULT now()
@@ -38,10 +38,10 @@ CREATE TABLE recon_assessments (
   assessment_id uuid PRIMARY KEY,
   run_id uuid NOT NULL,
   cluster_id uuid NOT NULL,
-  decision text NOT NULL CHECK (decision IN ('GO','GO_REDUCED','HOLD','NO_GO')),
+  decision varchar NOT NULL CHECK (decision IN ('GO','GO_REDUCED','HOLD','NO_GO')),
   reasons jsonb NOT NULL,
   priority_score double precision NOT NULL CHECK (priority_score BETWEEN 0 AND 1),
-  mission_type text,
+  mission_type varchar,
   input_snapshot jsonb NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
   FOREIGN KEY (run_id, cluster_id) REFERENCES candidate_clusters(run_id, cluster_id)
@@ -52,9 +52,9 @@ CREATE TABLE recon_missions (
   mission_id uuid PRIMARY KEY,
   run_id uuid NOT NULL,
   cluster_id uuid NOT NULL,
-  depot_id text NOT NULL REFERENCES recon_depots(depot_id),
-  state text NOT NULL CHECK (state IN ('PLANNED','ENROUTE','SWEEPING','RETURNING','LANDED','HOLDING','GROUNDED','ABORTED','EMERGENCY_LANDING')),
-  mission_type text NOT NULL CHECK (mission_type IN ('VERIFY','FRONT_TRACKING')),
+  depot_id varchar NOT NULL REFERENCES recon_depots(depot_id),
+  state varchar NOT NULL CHECK (state IN ('PLANNED','ENROUTE','SWEEPING','RETURNING','LANDED','HOLDING','GROUNDED','ABORTED','EMERGENCY_LANDING')),
+  mission_type varchar NOT NULL CHECK (mission_type IN ('VERIFY','FRONT_TRACKING')),
   route jsonb NOT NULL,
   route_legs jsonb NOT NULL,
   coverage_pct double precision NOT NULL CHECK (coverage_pct BETWEEN 0 AND 100),
@@ -79,7 +79,7 @@ CREATE UNIQUE INDEX uq_recon_one_active_mission_per_incident
 CREATE TABLE recon_events (
   event_id bigserial PRIMARY KEY,
   mission_id uuid NOT NULL REFERENCES recon_missions(mission_id),
-  event_type text NOT NULL,
+  event_type varchar NOT NULL,
   payload jsonb NOT NULL,
   simulation_time timestamptz NOT NULL,
   simulated boolean NOT NULL DEFAULT true CHECK (simulated = true)
@@ -96,7 +96,10 @@ CREATE TABLE recon_telemetry (
   ground_speed_kmh double precision NOT NULL CHECK (ground_speed_kmh >= 0),
   heading_deg double precision NOT NULL,
   battery_wh double precision NOT NULL CHECK (battery_wh >= 0),
-  state text NOT NULL,
+  state varchar NOT NULL,
   simulated boolean NOT NULL DEFAULT true CHECK (simulated = true)
 );
 CREATE INDEX ix_recon_telemetry_mission_id ON recon_telemetry (mission_id);
+
+CREATE INDEX idx_recon_depots_geom ON recon_depots USING gist (geom);
+CREATE INDEX idx_recon_telemetry_geom ON recon_telemetry USING gist (geom);

@@ -42,8 +42,6 @@ export default function AdminDashboardPage() {
   const [refreshing, setRefreshing] = useState(false);
 
   const loadData = async () => {
-    setRefreshing(true);
-    setError(null);
     try {
       const [s, inc, al] = await Promise.all([
         oewApi.adminStats(),
@@ -53,6 +51,7 @@ export default function AdminDashboardPage() {
       setStats(s);
       setIncidents(inc);
       setAlerts(al);
+      setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load admin overview.");
     } finally {
@@ -62,7 +61,8 @@ export default function AdminDashboardPage() {
 
   useEffect(() => {
     if (authorized) {
-      void loadData();
+      const frame = requestAnimationFrame(() => void loadData());
+      return () => cancelAnimationFrame(frame);
     }
   }, [authorized]);
 
@@ -122,7 +122,7 @@ export default function AdminDashboardPage() {
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => void loadData()}
+              onClick={() => { setRefreshing(true); void loadData(); }}
               disabled={refreshing}
               className="flex items-center gap-1.5 rounded-full oew-glass-card px-4 py-2 text-xs font-medium text-slate-800 dark:text-white hover:opacity-90 disabled:opacity-50"
             >

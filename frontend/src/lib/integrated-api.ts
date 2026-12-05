@@ -78,6 +78,7 @@ export interface IncidentRecord {
       frp_count: number;
     };
   };
+  classification: { status: string; label?: string | null };
   assessment: {
     reference_status: string;
     score: number;
@@ -205,6 +206,8 @@ export interface ReconMissionRecord {
   route_legs: Record<string, number | string | boolean | null>[];
   coverage_pct: number;
   energy_plan: {
+    demo_injection?: boolean;
+    skipped_zones?: string[];
     battery_capacity_wh: number;
     planned_energy_wh: number;
     battery_at_return_wh: number;
@@ -215,6 +218,8 @@ export interface ReconMissionRecord {
   simulated: true;
   synthetic_input: boolean;
   simulation_time: string | null;
+  allowed_actions: string[];
+  completed_at: string | null;
   current_waypoint: number;
   paused: boolean;
   speed_multiplier: number;
@@ -269,7 +274,13 @@ function query(params: Record<string, string | number | undefined>): string {
   return values.toString();
 }
 
+export interface MissionEvent { id: number; event: string; data: { reason?: string; state?: string; simulated: boolean; synthetic?: boolean }; simulation_time: string }
+
 export const integratedApi = {
+  replay: (signal: AbortSignal) => request<{incident:IncidentRecord; detections:DetectionRecord[]}>("/demo/soberanes", signal),
+  evaluation: (signal: AbortSignal) => request<import("@/components/RadarMap").EvaluationOverlay>("/demo/soberanes/evaluation", signal),
+  events: (id: string, since = 0) => request<{items: MissionEvent[]; next_cursor:number}>(`/recon/missions/${id}/events?since=${since}`),
+  inject: (id: string) => request<ReconMissionRecord>(`/recon/missions/${id}/demo-input`, undefined, "POST", {kind:"wind",wind_speed_kmh:10,wind_from_deg:270,gust_kmh:55}),
   health: (signal?: AbortSignal) => request<{ status: string }>("/health", signal),
   detections: (offset: number, signal?: AbortSignal) =>
     request<Page<DetectionRecord>>(
@@ -277,11 +288,11 @@ export const integratedApi = {
       signal
     ),
   incidents: (signal?: AbortSignal) =>
-    request<Page<IncidentRecord>>(`/incidents?${query({ limit: 200 })}`, signal),
+    request<Page<IncidentRecord>>(`/incidents?${query({ limit: 200, status: "candidate" })}`, signal),
   zones: (signal?: AbortSignal) =>
     request<Page<ZoneRecord>>(`/geofences?${query({ limit: 200 })}`, signal),
   depots: (signal?: AbortSignal) =>
-    request<Page<DepotRecord>>(`/depots?${query({ limit: 200 })}`, signal),
+    request<{items:DepotRecord[]}>("/recon/depots", signal),
   industrialSources: (signal?: AbortSignal) =>
     request<Page<IndustrialRecord>>(
       `/industrial-heat-sources?${query({ limit: 200 })}`,
@@ -346,10 +357,13 @@ export function toDashboardIncident(record: IncidentRecord, index: number): Inci
   const burned = record.burned_area;
   return {
     id: stableNumericId(record.cluster_id || record.incident_id, index),
-    incident_code: record.cluster_id
+    source: record.source,
+    reference_status: record.assessment.reference_status,
+    classification_status: record.classification.label || record.classification.status,
+    incident_code: record.status === "historical" ? "Soberanes 2016" : record.cluster_id
       ? record.cluster_id.slice(0, 8).toUpperCase()
       : `WATCH-${index + 1}`,
-    name: record.status === "watch" ? "Single active-fire observation" : "Thermal candidate cluster",
+    name: record.status === "historical" ? "Soberanes Fire · historical replay" : record.source === "synthetic-recon-demo" ? "Synthetic reconnaissance scenario" : record.status === "watch" ? "Single active-fire observation" : "Thermal candidate cluster",
     status: record.status,
     severity: "UNASSESSED",
     boundary_status: "estimated",

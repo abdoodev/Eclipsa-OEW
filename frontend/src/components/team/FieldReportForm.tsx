@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useState } from "react";
 import { AlertCircle, FilePlus2 } from "lucide-react";
 import GlassSelect from "@/components/shared/GlassSelect";
 import { oewApi } from "@/lib/api";
@@ -34,10 +34,10 @@ export default function FieldReportForm({
   onOfflineQueued,
   compact = false,
 }: FieldReportFormProps) {
-  const [interventionId, setInterventionId] = useState<string>(
+  const [chosenIntervention, setInterventionId] = useState<string>(
     initialReport?.intervention_id ? String(initialReport.intervention_id) : ""
   );
-  const [incidentId, setIncidentId] = useState<string>(
+  const [chosenIncident, setIncidentId] = useState<string>(
     initialReport?.incident_id ? String(initialReport.incident_id) : ""
   );
   const [title, setTitle] = useState(initialReport?.title ?? "");
@@ -51,15 +51,8 @@ export default function FieldReportForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!interventionId && interventions.length > 0) {
-      setInterventionId(String(interventions[0].id));
-      setIncidentId(String(interventions[0].incident_id));
-    } else if (!incidentId && incidents.length > 0) {
-      setIncidentId(String(incidents[0].id));
-    }
-  }, [interventions, incidents, interventionId, incidentId]);
-
+  const interventionId = chosenIntervention || String(interventions[0]?.id ?? "");
+  const incidentId = chosenIncident || String(interventions.find(i => String(i.id) === interventionId)?.incident_id ?? incidents[0]?.id ?? "");
   const hasEligibleTarget = interventions.length > 0 || incidents.length > 0;
 
   const submitForm = async (e: FormEvent, saveAsDraft: boolean) => {

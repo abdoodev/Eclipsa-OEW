@@ -27,6 +27,9 @@ class Settings(BaseSettings):
     firms_api_key: SecretStr = SecretStr("")
     firms_base_url: str = "https://firms.modaps.eosdis.nasa.gov/api/area/csv"
     eonet_base_url: str = "https://eonet.gsfc.nasa.gov/api/v3"
+    recon_demo_enabled: bool = False
+    recon_clock_enabled: bool = True
+    crew_travel_minutes: float | None = Field(None, ge=0)
     request_timeout: float = Field(20, gt=0)
     retries: int = Field(3, ge=0, le=8)
 

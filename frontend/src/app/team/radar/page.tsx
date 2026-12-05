@@ -114,7 +114,6 @@ export default function TeamOperationsRadarPage() {
   }, []);
 
   const loadAll = useCallback(async () => {
-    setError(null);
     try {
       const [ov, incs, dets, hs, evs, gfs, tms] = await Promise.all([
         oewApi.teamOverview().catch(() => null),
@@ -138,6 +137,7 @@ export default function TeamOperationsRadarPage() {
         setSelectedIncident(assigned);
         void loadIncidentContext(assigned);
       }
+      setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load Operations Radar.");
     }
@@ -145,7 +145,8 @@ export default function TeamOperationsRadarPage() {
 
   useEffect(() => {
     if (authorized) {
-      void loadAll();
+      const frame = requestAnimationFrame(() => void loadAll());
+      return () => cancelAnimationFrame(frame);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authorized]);

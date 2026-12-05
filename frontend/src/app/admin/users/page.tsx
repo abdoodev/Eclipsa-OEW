@@ -62,12 +62,12 @@ export default function AdminUsersPage() {
   }, [users, searchQuery, roleFilter, statusFilter]);
 
   const loadAll = async () => {
-    setError(null);
     try {
       const [u, t] = await Promise.all([oewApi.adminUsers(), oewApi.teams()]);
       setUsers(u);
       setTeams(t);
       if (!teamId && t.length > 0) setTeamId(String(t[0].id));
+      setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load users.");
     }
@@ -75,7 +75,8 @@ export default function AdminUsersPage() {
 
   useEffect(() => {
     if (authorized) {
-      void loadAll();
+      const frame = requestAnimationFrame(() => void loadAll());
+      return () => cancelAnimationFrame(frame);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authorized]);

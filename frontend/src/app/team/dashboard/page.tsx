@@ -156,7 +156,6 @@ export default function TeamDashboardPage() {
   }, []);
 
   const loadAll = useCallback(async () => {
-    setError(null);
     try {
       const [ov, dash, myIntv, myReqs, myReps, dAlerts, incs, dets, hs, evs, gfs, tms] =
         await Promise.all([
@@ -205,12 +204,14 @@ export default function TeamDashboardPage() {
       if (!reqIncidentId && incs.length > 0) {
         setReqIncidentId(String(incs[0].id));
       }
+      setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load team workspace.");
     }
   }, [graphPeriod, loadIncidentContext, reqIncidentId, selectedIncident]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Read persistent browser state when subscriptions are installed.
     setOfflineQueue(getOfflineQueue());
     if (typeof window !== "undefined") {
       setIsOnline(navigator.onLine);
@@ -238,7 +239,8 @@ export default function TeamDashboardPage() {
 
   useEffect(() => {
     if (authorized) {
-      void loadAll();
+      const frame = requestAnimationFrame(() => void loadAll());
+      return () => cancelAnimationFrame(frame);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authorized]);

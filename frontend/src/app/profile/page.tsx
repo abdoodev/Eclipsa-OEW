@@ -5,15 +5,20 @@ import { Eye, EyeOff, Lock, ShieldCheck } from "lucide-react";
 import AppShell from "@/components/shared/AppShell";
 import { oewApi } from "@/lib/api";
 import { useRequireRole } from "@/lib/auth";
-import type { TeamOverview } from "@/types/oew";
+import type { TeamOverview, UserProfile } from "@/types/oew";
 
 export default function ProfilePage() {
   const { user, authorized } = useRequireRole(["ADMIN", "EMERGENCY_TEAM", "CITIZEN"]);
+  if (!authorized || !user) return null;
+  return <ProfileForm key={user.id} user={user} />;
+}
+
+function ProfileForm({user}: {user: UserProfile}) {
   const [teamOverview, setTeamOverview] = useState<TeamOverview | null>(null);
 
-  const [fullName, setFullName] = useState("");
-  const [preferredRegion, setPreferredRegion] = useState("");
-  const [phone, setPhone] = useState("");
+  const [fullName, setFullName] = useState(user.full_name);
+  const [preferredRegion, setPreferredRegion] = useState(user.preferred_region ?? "");
+  const [phone, setPhone] = useState(user.phone ?? "");
   const [savingProfile, setSavingProfile] = useState(false);
 
   const [curPwd, setCurPwd] = useState("");
@@ -29,9 +34,6 @@ export default function ProfilePage() {
 
   useEffect(() => {
     if (user) {
-      setFullName(user.full_name);
-      setPreferredRegion(user.preferred_region ?? "");
-      setPhone(user.phone ?? "");
       if (user.role === "EMERGENCY_TEAM") {
         oewApi
           .teamOverview()
@@ -40,8 +42,6 @@ export default function ProfilePage() {
       }
     }
   }, [user]);
-
-  if (!authorized || !user) return null;
 
   const saveProfile = async (e: React.FormEvent) => {
     e.preventDefault();

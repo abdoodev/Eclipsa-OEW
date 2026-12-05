@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+
 import type {
+  MissionEvent,
   ReconAssessmentRecord,
   ReconMissionRecord,
   TelemetryRecord,
@@ -9,6 +10,9 @@ import type {
 
 interface Props {
   available: boolean;
+  streamStatus: string;
+  events: MissionEvent[];
+  onInject: () => Promise<void>;
   assessment: ReconAssessmentRecord | null;
   mission: ReconMissionRecord | null;
   telemetry: TelemetryRecord | null;
@@ -24,14 +28,8 @@ interface Props {
 }
 
 export default function ReconMissionPanel(props: Props) {
-  const [speed, setSpeed] = useState(1);
-  const live = props.mission && !["LANDED", "GROUNDED", "ABORTED", "EMERGENCY_LANDING"].includes(props.mission.state);
-
-  async function changeSpeed(value: number) {
-    setSpeed(value);
-    if (props.mission) await props.onSpeed(value);
-  }
-
+  const speed = props.mission?.speed_multiplier ?? 1;
+  const can = (action: string) => !props.loading && props.mission?.allowed_actions.includes(action);
   return (
     <section className="pointer-events-auto w-[340px] max-w-[calc(100vw-24px)] rounded-2xl oew-glass-card p-3 text-slate-900 dark:text-white">
       <div className="flex items-center justify-between gap-2">
@@ -41,7 +39,7 @@ export default function ReconMissionPanel(props: Props) {
         </span>
       </div>
 
-      {!props.assessment && !props.mission && (
+      {(!props.mission || props.mission.completed_at) && (
         <button
           type="button"
           disabled={!props.available || props.loading}
@@ -110,15 +108,20 @@ export default function ReconMissionPanel(props: Props) {
             </p>
           )}
           {props.mission.synthetic_input && <p className="text-[10px] font-semibold text-amber-700 dark:text-amber-300">Synthetic demo configuration/input is in use.</p>}
+          <div className="text-[10px]">Return reserve {props.mission.energy_plan.reserve_wh.toFixed(0)} Wh · planned landing {props.mission.energy_plan.battery_at_return_wh.toFixed(0)} Wh</div>
+          {props.mission.energy_plan.skipped_zones?.length ? <p className="text-[10px]">Skipped zones · {props.mission.energy_plan.skipped_zones.join(", ")}</p> : null}
+          {props.mission.energy_plan.demo_injection && can("pause") && <Action label="Inject synthetic gust" onClick={props.onInject} />}
+          <p className="text-[10px]">{props.mission.completed_at ? "Mission completed · "+new Date(props.mission.completed_at).toLocaleTimeString() : props.streamStatus}</p>
+          <ul aria-label="Mission events" className="max-h-24 overflow-auto text-[10px]">{props.events.filter(e=>e.event!=="telemetry").slice(-8).map(e=><li key={e.id}>{e.event.replaceAll("_"," ")} · {e.data.reason?.replaceAll("_"," ") ?? e.data.state ?? "simulated"}</li>)}</ul>
           <label className="block text-[10px] text-slate-500 dark:text-slate-400">
             Demo speed: {speed}×
-            <input className="mt-1 w-full accent-sky-600" type="range" min="0.25" max="20" step="0.25" value={speed} onChange={(event) => void changeSpeed(Number(event.target.value))} disabled={!live} />
+            <input className="mt-1 w-full accent-sky-600" type="range" min="0.25" max="20" step="0.25" value={speed} onChange={(event) => void props.onSpeed(Number(event.target.value))} disabled={!can("speed")} />
           </label>
           <div className="flex flex-wrap gap-1.5">
-            {props.mission.state === "PLANNED" && <Action label="Start" onClick={props.onStart} />}
-            {live && !props.mission.paused && <Action label="Pause" onClick={props.onPause} />}
-            {live && props.mission.paused && <Action label="Resume" onClick={props.onResume} />}
-            {live && <Action label="Abort simulation" onClick={props.onAbort} danger />}
+            {can("start") && <Action label="Start" onClick={props.onStart} />}
+            {can("pause") && <Action label="Pause" onClick={props.onPause} />}
+            {can("resume") && <Action label="Resume" onClick={props.onResume} />}
+            {can("abort") && <Action label="Abort simulation" onClick={props.onAbort} danger />}
           </div>
           <p className="text-[9px] leading-4 text-slate-500 dark:text-slate-400">
             Route, wind, battery and telemetry are a deterministic simulation. No aircraft is connected.

@@ -2,7 +2,7 @@
 
 Space-to-Ground Hazard & UAV Recon Radar
 
-Eclipsa Track 2 turns satellite and environmental records into a queryable PostGIS catalog. It groups nearby thermal observations into candidate clusters using their locations and acquisition times. A small live prototype can emit provisional and closed candidates with a transparent observation-support score and weak reference associations. A reviewer still needs to establish a candidate's cause. The separate Next.js team can build against the versioned REST contract. There is no trained hazard classifier or aircraft control.
+Eclipsa Track 2 turns satellite and environmental records into a queryable PostGIS catalog and an integrated operations dashboard. It groups nearby thermal observations into candidate clusters, displays a separate Sentinel-2 burned-area screening estimate, and provides bounded wind/geofence decision support. A software-only simulated UAV workflow supports assessment, route planning, telemetry, and adaptive return behavior. A reviewer still needs to establish a candidate's cause; no aircraft hardware is controlled and no trained hazard classifier is claimed.
 
 ## Start locally
 
@@ -20,6 +20,8 @@ docker compose exec api python -m app.cli cluster
 ```
 
 The Next.js team can use the versioned REST API under `/api/v1`. CORS defaults to `http://localhost:3000` and is configurable with `CORS_ORIGINS`. The stable incident feed is `GET /api/v1/incidents`; it includes both DBSCAN candidates and isolated watch detections. API schemas are documented in Swagger and [docs/api.md](docs/api.md), independently of ORM models.
+
+The integrated Next.js dashboard is served at [http://localhost:3000](http://localhost:3000). For the isolated synthetic UAV workflow, historical Soberanes replay, evaluation overlay, and reproducible run commands, see [docs/demo.md](docs/demo.md). Reconnaissance assumptions and endpoints are documented in [docs/recon.md](docs/recon.md) and [docs/frontend-recon-contract.md](docs/frontend-recon-contract.md).
 
 Startup waits for PostgreSQL and runs Alembic. Wait for Uvicorn to start before importing. Open [Swagger](http://127.0.0.1:8000/docs), [OpenAPI](http://127.0.0.1:8000/openapi.json) or [database health](http://127.0.0.1:8000/api/v1/health/database). Try [five detections](http://127.0.0.1:8000/api/v1/detections?limit=5). Reports appear in `data/reports/<run_id>.json`. Each replay adds audit history. See the [verified mentor results](docs/validation_report.md) before using grid data.
 

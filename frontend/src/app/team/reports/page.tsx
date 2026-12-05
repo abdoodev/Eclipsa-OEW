@@ -40,7 +40,6 @@ export default function TeamFieldReportsPage() {
   const [error, setError] = useState<string | null>(null);
 
   const loadAll = useCallback(async () => {
-    setError(null);
     try {
       const [ov, intvs, incs, mine, team] = await Promise.all([
         oewApi.teamOverview().catch(() => null),
@@ -54,6 +53,7 @@ export default function TeamFieldReportsPage() {
       setIncidents(incs);
       setMyReports(mine);
       setTeamReports(team);
+      setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load field reports.");
     }
@@ -61,7 +61,8 @@ export default function TeamFieldReportsPage() {
 
   useEffect(() => {
     if (authorized) {
-      void loadAll();
+      const frame = requestAnimationFrame(() => void loadAll());
+      return () => cancelAnimationFrame(frame);
     }
   }, [authorized, loadAll]);
 

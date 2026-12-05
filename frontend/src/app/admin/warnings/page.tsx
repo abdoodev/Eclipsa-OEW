@@ -27,11 +27,11 @@ export default function AdminWarningsPage() {
   const [error, setError] = useState<string | null>(null);
 
   const loadAll = async () => {
-    setError(null);
     try {
       const [ws, incs] = await Promise.all([oewApi.adminWarnings(), oewApi.incidents()]);
       setWarnings(ws);
       setIncidents(incs);
+      setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load warnings.");
     }
@@ -39,7 +39,8 @@ export default function AdminWarningsPage() {
 
   useEffect(() => {
     if (authorized) {
-      void loadAll();
+      const frame = requestAnimationFrame(() => void loadAll());
+      return () => cancelAnimationFrame(frame);
     }
   }, [authorized]);
 

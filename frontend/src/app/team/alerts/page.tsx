@@ -46,7 +46,6 @@ function TeamAlertsInner() {
   const [error, setError] = useState<string | null>(null);
 
   const loadAll = useCallback(async () => {
-    setError(null);
     try {
       const [alr, notifs, dAl, incs] = await Promise.all([
         oewApi.alerts(200),
@@ -58,6 +57,7 @@ function TeamAlertsInner() {
       setNotifications(notifs);
       setDroneAlerts(dAl);
       setIncidents(incs);
+      setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load alerts & notifications.");
     }
@@ -65,7 +65,8 @@ function TeamAlertsInner() {
 
   useEffect(() => {
     if (authorized) {
-      void loadAll();
+      const frame = requestAnimationFrame(() => void loadAll());
+      return () => cancelAnimationFrame(frame);
     }
   }, [authorized, loadAll]);
 

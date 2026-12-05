@@ -3,6 +3,7 @@ from uuid import UUID, uuid4
 
 from geoalchemy2 import Geometry
 from sqlalchemy import (
+    BigInteger,
     CheckConstraint,
     DateTime,
     ForeignKey,
@@ -324,7 +325,6 @@ class ReconMission(Base):
         ),
         Index(
             "uq_recon_one_active_mission_per_incident",
-            "run_id",
             "cluster_id",
             unique=True,
             postgresql_where=(
@@ -368,7 +368,7 @@ class ReconMission(Base):
 class ReconEvent(Base):
     __tablename__ = "recon_events"
     __table_args__ = (CheckConstraint("simulated = true"),)
-    event_id: Mapped[int] = col(primary_key=True, autoincrement=True)
+    event_id: Mapped[int] = col(BigInteger, primary_key=True, autoincrement=True)
     mission_id: Mapped[UUID] = col(ForeignKey("recon_missions.mission_id"), index=True)
     event_type: Mapped[str]
     payload: Mapped[dict]
@@ -386,7 +386,7 @@ class ReconTelemetry(Base):
         CheckConstraint("simulated = true"),
         CheckConstraint("ST_IsValid(geom)"),
     )
-    telemetry_id: Mapped[int] = col(primary_key=True, autoincrement=True)
+    telemetry_id: Mapped[int] = col(BigInteger, primary_key=True, autoincrement=True)
     mission_id: Mapped[UUID] = col(ForeignKey("recon_missions.mission_id"), index=True)
     simulation_time: Mapped[datetime]
     geom = col(Geometry("POINT", srid=4326), nullable=False)

@@ -53,8 +53,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    void refreshUser();
-  }, [refreshUser]);
+    const controller = new AbortController();
+    const token = getStoredToken();
+    const result = token ? oewApi.me() : Promise.resolve(null);
+    result.then(me => { if (!controller.signal.aborted) setUser(me); })
+      .catch(() => { if (!controller.signal.aborted) { setStoredToken(null); setUser(null); } })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, []);
 
   const login = async (email: string, password: string, remember = true) => {
     const res = await oewApi.login(email, password);
@@ -106,7 +112,7 @@ export function useAuth(): AuthContextValue {
 export function useRequireRole(allowed: UserRole[]) {
   const { user, loading } = useAuth();
   const router = useRouter();
-  const allowedKey = allowed.join(",");
+  const roleAllowed = !!user && allowed.includes(user.role as UserRole);
 
   useEffect(() => {
     if (loading) return;
@@ -114,10 +120,10 @@ export function useRequireRole(allowed: UserRole[]) {
       router.replace("/login");
       return;
     }
-    if (!allowed.includes(user.role as UserRole)) {
+    if (!roleAllowed) {
       router.replace(roleHomePath(user.role));
     }
-  }, [user, loading, router, allowedKey]);
+  }, [user, loading, router, roleAllowed]);
 
   const authorized = Boolean(!loading && user && allowed.includes(user.role as UserRole));
   return { user, loading, authorized };

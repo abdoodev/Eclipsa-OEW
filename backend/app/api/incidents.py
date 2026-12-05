@@ -35,6 +35,7 @@ router = APIRouter()
 
 
 class IncidentQuery(Paging):
+    status: Literal["candidate", "watch"] | None = None
     run_id: UUID | None = None
 
 
@@ -392,6 +393,8 @@ def incidents(db: DB, q: Annotated[IncidentQuery, Query()]):
     """
     run = find_run(db, q.run_id, q.source)
     rows = incident_rows(db, run)
+    if q.status:
+        rows = [row for row in rows if row["status"] == q.status]
     total = len(rows)
     selected = rows[q.offset : q.offset + q.limit]
     cluster_ids = [row["cluster_id"] for row in selected if row["cluster_id"]]

@@ -114,3 +114,41 @@ Imported the current main frontend source at `7c2105f1e07a`. Preserved its role-
 ### Soberanes reproduction and coverage correction
 
 Ran the historical estimator against Sentinel-2 on this branch, first with the existing estimator, then after correcting double-counted valid pixels in overlapping tiles. The current estimate is 23,197.6199 ha with 88.6098% valid AOI coverage, IoU 0.385397, precision 0.919284 and recall 0.398895. About 49.09% of the reference lies outside the processing AOI. The new diagnostic SVG and two independent historical replay layers are derived from that run. Full-resolution metrics precede display simplification. The corrected PostGIS migration also passed the existing database-enabled suite (95 tests). Next checkpoint exercises mission creation, playback, adaptive events and browser controls.
+
+## Integrated MVP verification - 2026-12-05
+
+Completed the existing frontend/backend/UAV integration on `feat/oew-integrated-mvp`. The existing Next.js app from current GitHub main remains the single frontend. Its integrated dashboard uses the backend's typed incident/catalog APIs and distinct map layers for FIRMS points, candidate observation extent, satellite estimate, evaluation-only reference, spread horizons, geofences, depots, and simulated UAV telemetry. Team/admin/account pages remain in the same route tree; their upstream role service is separate from the OEW operational API.
+
+Backend migrations `0005_reconnaissance` and `0006_recon_incident_identity` provide persisted recon settings, assessments, missions, telemetry/event journals, and stable candidate identity. Added spread and geofence/ETI screens, ground-support timing, explainable `GO`/`GO_REDUCED`/`HOLD`/`NO_GO` assessments, WGS84 wind/energy planning, battery-safe survey routes, simulated control and telemetry, adaptive replanning, SSE cursor resume, versioned configuration, and injection guarded to the physically separate `oew_recon_demo` database. Synthetic observations remain in mission event records and do not enter FIRMS detections, verification, labels, or the real thermal-only `/live/alerts` feed. Mission alerts are deduplicated by mission state/reason and newly threatened geofence.
+
+Added `compose.demo.yml`, the reproducible [demo guide](docs/demo.md), [recon model notes](docs/recon.md), the [frontend/API contract](docs/frontend-recon-contract.md), environment placeholders, and three Playwright workflows. The demo compose ports can be changed with `OEW_DEMO_API_PORT` and `OEW_DEMO_FRONTEND_PORT`. Docker context and Git ignore pytest scratch folders so local test artifacts do not interfere with image builds or commits.
+
+### Verification commands and results
+
+The isolated PostGIS/API/frontend stack built and started; Alembic reached `0006 (head)`. The complete database-enabled backend suite passed **96 tests, 2 skipped**. The two skips are mentor-data cases because the supplied mentor archive is unavailable in this workspace. The suite includes the recon API flow, duplicate active mission check, mission simulation, telemetry/event/SSE cursor assertions, PostGIS-backed migration upgrade, downgrade to `0004`, re-upgrade to head, and schema comparison. A first run surfaced the demo CORS override omitting the standard localhost origin; the allowlist now retains both normal and configurable demo UI origins.
+
+```powershell
+docker compose -p oew-recon-verify-20261205 -f docker-compose.yml -f compose.demo.yml exec -e RUN_DB_TESTS=1 api pytest -q -p no:cacheprovider
+```
+
+Ruff check passed and Ruff format reported 82 files already formatted. `npm.cmd run lint`, `npm.cmd run typecheck`, and `npm.cmd run build` all passed. The production frontend image also built successfully. Playwright passed all **3** workflows: historical/evaluation layer separation, operator mission controls with adaptive return, and mobile/empty/error states.
+
+```powershell
+cd backend
+.venv/Scripts/ruff.exe check app tests
+.venv/Scripts/ruff.exe format --check app tests
+cd ../frontend
+npm.cmd run lint
+npm.cmd run typecheck
+npm.cmd run build
+$env:OEW_DEMO_URL='http://127.0.0.1:13100'
+npm.cmd run test:e2e
+```
+
+The HTTP scenario runner returned `GO_REDUCED`, planned coverage **85.52%**, horizons at 1/3/6 hours, final state `LANDED`, battery **859.1 Wh** against a **225 Wh** reserve, 4 telemetry samples, 17 events, and the synthetic detection and wind replans.
+
+```powershell
+docker compose -p oew-recon-verify-20261205 -f docker-compose.yml -f compose.demo.yml exec api python -m app.recon.demo --url http://127.0.0.1:8000/api/v1/
+```
+
+The historical Soberanes estimate remains **23,197.6199 ha**, valid-pixel coverage **88.6098%**, IoU **0.385397**, precision **0.919284**, and recall **0.398895**. It is a screening estimate with substantial omission; almost half of the reference area is outside the thermal-derived processing window. Shapely and Starlette emitted deprecation warnings, but no check failed after the CORS adjustment. The remaining model limits and startup commands are in [the integration plan](docs/integration-plan.md) and [demo guide](docs/demo.md). Next release step: commit the final integration changes and push this branch if GitHub accepts the configured credentials.

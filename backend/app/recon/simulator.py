@@ -90,6 +90,8 @@ def advance_route(
         if current_waypoint == len(legs):
             state = transition(state, "LANDED")
             changes.append(state)
+            position = coordinates[-1]
+            ground_speed = 0.0
             break
         next_phase = waypoints[current_waypoint + 1].get("phase")
         target = (

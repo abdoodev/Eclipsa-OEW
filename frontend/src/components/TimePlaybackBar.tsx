@@ -4,6 +4,7 @@ import { Layers, Pause, Play } from "lucide-react";
 import type { LayerVisibility } from "@/components/RadarMap";
 
 interface TimePlaybackBarProps {
+  applicableLayers?: (keyof LayerVisibility)[];
   minTs: number | null;
   maxTs: number | null;
   cutoffTs: number | null;
@@ -31,6 +32,7 @@ const LAYER_LABELS: { key: keyof LayerVisibility; label: string; dot: string }[]
 ];
 
 export default function TimePlaybackBar({
+  applicableLayers,
   minTs,
   maxTs,
   cutoffTs,
@@ -47,11 +49,11 @@ export default function TimePlaybackBar({
   return (
     <div className="oew-glass-card rounded-2xl px-3.5 py-2 pointer-events-auto flex flex-col gap-1.5">
       {/* Single-line Layer Toggles & Basemap Pill */}
-      <div className="flex items-center justify-center gap-1.5 flex-nowrap whitespace-nowrap overflow-x-auto oew-no-scrollbar text-[11px]">
+      <div className="flex items-center sm:justify-center gap-1.5 flex-nowrap whitespace-nowrap overflow-x-auto oew-no-scrollbar text-[11px]">
         <span className="text-slate-500 dark:text-slate-400 flex items-center shrink-0 mr-0.5">
           <Layers className="w-3.5 h-3.5" />
         </span>
-        {LAYER_LABELS.map((item) => {
+        {LAYER_LABELS.filter(item => applicableLayers ? applicableLayers.includes(item.key) : item.key in layers).map((item) => {
           const on = layers[item.key];
           return (
             <button

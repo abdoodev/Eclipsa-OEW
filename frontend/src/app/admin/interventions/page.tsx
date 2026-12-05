@@ -40,7 +40,6 @@ export default function AdminInterventionsPage() {
   const [error, setError] = useState<string | null>(null);
 
   const loadAll = async () => {
-    setError(null);
     try {
       const [intv, reqs, fReps, cReps, incs, tms] = await Promise.all([
         oewApi.interventions(),
@@ -58,6 +57,7 @@ export default function AdminInterventionsPage() {
       setTeams(tms);
       if (!incidentId && incs.length > 0) setIncidentId(String(incs[0].id));
       if (!teamId && tms.length > 0) setTeamId(String(tms[0].id));
+      setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load interventions data.");
     }
@@ -65,7 +65,8 @@ export default function AdminInterventionsPage() {
 
   useEffect(() => {
     if (authorized) {
-      void loadAll();
+      const frame = requestAnimationFrame(() => void loadAll());
+      return () => cancelAnimationFrame(frame);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authorized]);

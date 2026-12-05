@@ -11,7 +11,7 @@ down_revision = "0004"
 def upgrade() -> None:
     for statement in Path(__file__).with_suffix(".sql").read_text().split(";"):
         if statement.strip():
-            op.execute(statement)
+            op.get_bind().exec_driver_sql(statement)
 
 
 def downgrade() -> None:

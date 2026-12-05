@@ -30,7 +30,6 @@ export default function TeamMyTeamPage() {
   const [error, setError] = useState<string | null>(null);
 
   const loadAll = useCallback(async () => {
-    setError(null);
     try {
       const [ov, mems, hist, an] = await Promise.all([
         oewApi.teamOverview(),
@@ -42,6 +41,7 @@ export default function TeamMyTeamPage() {
       setMembers(mems);
       setHistory(hist);
       setAnalytics(an);
+      setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load team details.");
     }
@@ -49,7 +49,8 @@ export default function TeamMyTeamPage() {
 
   useEffect(() => {
     if (authorized) {
-      void loadAll();
+      const frame = requestAnimationFrame(() => void loadAll());
+      return () => cancelAnimationFrame(frame);
     }
   }, [authorized, loadAll]);
 

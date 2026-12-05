@@ -107,7 +107,11 @@ class OpenMeteoWindProvider:
                 at = datetime.fromisoformat(str(timestamp).replace("Z", "+00:00"))
                 if at.tzinfo is None:
                     at = at.replace(tzinfo=timezone.utc)
-                if at > current and float(speed) <= max_sustained_kmh and float(gust) <= max_gust_kmh:
+                if (
+                    at > current
+                    and float(speed) <= max_sustained_kmh
+                    and float(gust) <= max_gust_kmh
+                ):
                     return at.astimezone(timezone.utc)
             return None
         except (httpx.HTTPError, KeyError, TypeError, ValueError) as exc:

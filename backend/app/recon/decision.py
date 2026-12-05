@@ -54,7 +54,9 @@ def decide_recon(
     eti = min(threatened_eti_hours, default=None)
     threat = 0.0 if eti is None else max(0.0, min(1.0, 1 - eti / 6))
     uncertainty = (
-        1.0 if evidence_score is None else 1 - min(100, max(0, evidence_score)) / 100
+        1.0
+        if model_probability is None or evidence_score is None
+        else 1 - min(100, max(0, evidence_score)) / 100
     )
     # Detection volume is a documented growth proxy until a time-series growth metric exists.
     growth = min(1.0, max(0, detection_count) / 25)
@@ -88,7 +90,7 @@ def decide_recon(
         / weight_total
     )
     reasons = ["priority_is_a_transparent_weighted_queue_score_not_a_probability"]
-    if evidence_score is None:
+    if model_probability is None:
         reasons.append("model_score_unavailable_uncertainty_treated_as_high")
     else:
         reasons.append(
@@ -107,7 +109,11 @@ def decide_recon(
             None,
             None,
         )
-    if model_label == "industrial" and (model_probability or 0) >= 0.9:
+    if (
+        model_label == "industrial"
+        and (model_probability or 0) >= 0.9
+        and (evidence_score or 0) < 35
+    ):
         return ReconDecision(
             "NO_GO",
             tuple([*reasons, "confident_industrial_classification_no_wildfire_launch"]),
@@ -159,7 +165,21 @@ def decide_recon(
             )
         except ValueError:
             continue
-        feasible.append((float(plan["total_time_seconds"]), depot, plan))
+        if eti is not None:
+            first_sweep_end = next(
+                (i + 1 for i, leg in enumerate(plan["legs"]) if leg.get("scanning")),
+                len(plan["legs"]),
+            )
+            required = (
+                sum(leg["duration_seconds"] for leg in plan["legs"][:first_sweep_end])
+                + float(profile.get("arrival_safety_margin_min", 15)) * 60
+            )
+            if required >= eti * 3600:
+                reasons.append(
+                    "mission_arrival_or_priority_sweep_after_geofence_eti_margin"
+                )
+                continue
+        feasible.append((float(plan["legs"][0]["duration_seconds"]), depot, plan))
 
     if not feasible:
         if unsafe_wind:
@@ -171,23 +191,6 @@ def decide_recon(
         )
 
     _, depot, plan = min(feasible, key=lambda item: (item[0], item[1].depot_id))
-    if eti is not None:
-        safety_seconds = float(profile.get("arrival_safety_margin_min", 15)) * 60
-        required = float(plan["total_time_seconds"]) + safety_seconds
-        available = eti * 3600
-        if required > available:
-            reasons.append(
-                "mission_arrival_or_priority_sweep_after_geofence_eti_margin"
-            )
-            return ReconDecision(
-                "NO_GO",
-                tuple(reasons),
-                priority,
-                components,
-                None,
-                depot.depot_id,
-                plan,
-            )
     reasons.append("earliest_arrival_feasible_depot_selected")
     if depot.synthetic:
         reasons.append("selected_depot_is_synthetic_demo_configuration")
